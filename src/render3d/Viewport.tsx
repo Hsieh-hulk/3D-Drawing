@@ -36,6 +36,7 @@ export function Viewport() {
         onPlace: (pos) => store().addPointAt(pos),
         onConnect: (a, b) => store().connectPoints(a, b),
         onFaceVertex: (id) => store().toggleFaceVertex(id),
+        onUserRotate: () => store().leavePreset(),
       });
     } catch {
       setUnsupported(true);

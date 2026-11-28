@@ -60,6 +60,8 @@ interface AppState {
   redo: () => void;
 
   setPreset: (preset: ViewPreset) => void;
+  /** The user rotated the view by hand: highlight 'textbook' without moving the camera (no viewRequestId bump). */
+  leavePreset: () => void;
   toggleGrid: () => void;
   toggleTickLabels: () => void;
   togglePointCoords: () => void;
@@ -165,6 +167,7 @@ export const useAppStore = create<AppState>((set, get) => {
     },
 
     setPreset: (preset) => set((s) => ({ view: { ...s.view, preset }, viewRequestId: s.viewRequestId + 1 })),
+    leavePreset: () => set((s) => (s.view.preset === 'textbook' ? s : { view: { ...s.view, preset: 'textbook' } })),
     toggleGrid: () => set((s) => ({ view: { ...s.view, showGrid: !s.view.showGrid } })),
     toggleTickLabels: () => set((s) => ({ view: { ...s.view, showTickLabels: !s.view.showTickLabels } })),
     togglePointCoords: () => set((s) => ({ view: { ...s.view, showPointCoords: !s.view.showPointCoords } })),
