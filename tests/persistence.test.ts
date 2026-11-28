@@ -2,6 +2,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { createStore } from 'zustand/vanilla';
 import { DEFAULT_EXPORT_OPTIONS } from '../src/export/frame';
 import { runCommand } from '../src/model/commands';
+import { serializeProject } from '../src/model/project';
 import { EMPTY_SCENE, type Scene } from '../src/model/scene';
 import type { ViewSettings } from '../src/model/types';
 import {
@@ -190,6 +191,16 @@ describe('unreadable autosave (QA-37)', () => {
     mem.data.set(AUTOSAVE_KEY, '{not json');
     expect(loadAutosaveChecked().notice).toContain('損壞');
     expect(mem.getItem(AUTOSAVE_BACKUP_KEY)).toBe('{not json');
+  });
+
+  it('keeps the scene when only the export preferences are corrupt', () => {
+    mem.data.set(AUTOSAVE_KEY, serializeProject(EMPTY_SCENE, VIEW));
+    mem.data.set('sv3d.exportOptions.v1', '{bad');
+    const r = loadAutosaveChecked();
+    expect(r.saved).not.toBeNull();
+    expect(r.saved?.exportOptions).toBeUndefined();
+    expect(r.notice).toBeNull();
+    expect(mem.getItem(AUTOSAVE_BACKUP_KEY)).toBeNull();
   });
 
   it('has nothing to say when there is no autosave', () => {
