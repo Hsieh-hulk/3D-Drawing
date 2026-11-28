@@ -115,8 +115,8 @@ describe('geometry helpers', () => {
   it('xyPlaneRange covers the screen in the top view and is null when edge-on', () => {
     const r = xyPlaneRange(camera('top'), { minX: -4, maxX: 4, minY: -3, maxY: 3 });
     expect(r).not.toBeNull();
-    expect(r!.x[1] - r!.x[0]).toBeGreaterThan(5.9);
-    expect(r!.y[1] - r!.y[0]).toBeGreaterThan(7.9);
+    expect(r!.x[1] - r!.x[0]).toBeGreaterThan(7.9);
+    expect(r!.y[1] - r!.y[0]).toBeGreaterThan(5.9);
     expect(xyPlaneRange(camera('front'), { minX: -4, maxX: 4, minY: -3, maxY: 3 })).toBeNull();
   });
 });

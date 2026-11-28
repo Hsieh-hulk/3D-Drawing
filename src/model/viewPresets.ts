@@ -6,7 +6,7 @@ export const WORLD_UP: Vec3 = [0, 0, 1];
 
 /**
  * Unit direction from the target toward the camera.
- * `top` is nudged toward +x so that, with z-up, the screen shows x pointing down and y pointing right
+ * `top` is nudged toward -y so that, with z-up, the screen shows x pointing right and y pointing up
  * (the usual orientation of an xy-plane sketch).
  */
 const PRESET_DIRECTIONS: Record<ViewPreset, Vec3> = {
@@ -16,7 +16,7 @@ const PRESET_DIRECTIONS: Record<ViewPreset, Vec3> = {
   right: [0, 1, 0],
   // Just enough tilt to keep the orientation defined with z-up (OrbitControls' own pole limit is 1e-6);
   // a larger tilt showed extended 3D surfaces as a faint band instead of a pure top view.
-  top: normalize([1e-5, 0, 1]),
+  top: normalize([0, -1e-5, 1]),
 };
 
 export const VIEW_PRESET_LABELS: Record<ViewPreset, string> = {
