@@ -21,14 +21,14 @@ describe('view presets', () => {
     expect(zy).toBeGreaterThan(0.8);
   });
 
-  it('top view shows x pointing down and y pointing right', () => {
+  it('top view shows x pointing right and y pointing up', () => {
     const basis = screenBasis(presetCameraPosition('top', 30));
     const [xx, xy] = projectDirection(X, basis);
     const [yx, yy] = projectDirection(Y, basis);
-    expect(xy).toBeLessThan(-0.99);
-    expect(Math.abs(xx)).toBeLessThan(1e-6);
-    expect(yx).toBeGreaterThan(0.99);
-    expect(Math.abs(yy)).toBeLessThan(1e-6);
+    expect(xx).toBeGreaterThan(0.99);
+    expect(Math.abs(xy)).toBeLessThan(1e-6);
+    expect(yy).toBeGreaterThan(0.99);
+    expect(Math.abs(yx)).toBeLessThan(1e-6);
   });
 
   it('front view (from +x) shows y right and z up', () => {
