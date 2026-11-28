@@ -125,8 +125,11 @@ export class SceneController {
   ) {
     this.canvas = document.createElement('canvas');
     this.canvas.className = 'viewport-canvas';
+    // Fail before touching the DOM or adding listeners, so the caller can show a message instead.
+    const ctx = this.canvas.getContext('2d');
+    if (!ctx) throw new Error('Canvas 2D is not available');
+    this.ctx = ctx;
     container.appendChild(this.canvas);
-    this.ctx = this.canvas.getContext('2d')!;
 
     this.camera = new THREE.OrthographicCamera(-1, 1, 1, -1, 0.1, 200);
     this.camera.up.set(...WORLD_UP);

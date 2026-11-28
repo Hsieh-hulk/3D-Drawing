@@ -152,8 +152,12 @@ export interface AutosaveOptions {
 export interface AutosaveHandle {
   /** Writes any pending change now. */
   flush: () => void;
-  /** Ends the pause started by an external change and saves this tab's state. */
-  resume: () => void;
+  /**
+   * Ends the pause started by an external change. By default saves this tab's state (this tab wins);
+   * `save: false` is for when this tab just loaded the stored autosave: writing it back would only refresh
+   * savedAt and make the other tab ask to reload again.
+   */
+  resume: (opts?: { save?: boolean }) => void;
   dispose: () => void;
 }
 
@@ -241,10 +245,18 @@ export function startAutosave<T extends PersistedSlice>(store: StoreApi<T>, opts
 
   return {
     flush,
-    resume: () => {
+    resume: ({ save = true } = {}) => {
       paused = false;
-      pending = store.getState();
-      flush();
+      if (save) {
+        pending = store.getState();
+        flush();
+        return;
+      }
+      clearTimeout(timer);
+      timer = undefined;
+      pending = null;
+      last = store.getState();
+      lastWritten = readStorage(KEY);
     },
     dispose: () => {
       unsubscribe();

@@ -1,4 +1,5 @@
-import { useEffect, useRef, useState } from 'react';
+import { useEffect, useLayoutEffect, useRef, useState, type CSSProperties } from 'react';
+import { createPortal } from 'react-dom';
 import { viewportRegistry } from '../render3d/viewportRegistry';
 import { VIEW_PRESET_LABELS } from '../model/viewPresets';
 import { ROTATE_SPEED_MAX, ROTATE_SPEED_MIN, ROTATE_SPEED_STEP } from '../store/persistence';
@@ -8,6 +9,32 @@ import type { Vec3 } from '../model/types';
 import { CubeIcon, FitIcon, MinusIcon, PlusIcon, TopViewIcon, WrenchIcon } from './icons';
 
 const ZOOM_STEP = 1.25;
+/** Gap between the settings popover and the window edges. */
+const POPOVER_EDGE_PX = 12;
+/** Below the trigger needs at least this much room; otherwise the popover starts at the top of the window. */
+const POPOVER_MIN_BELOW_PX = 240;
+
+interface PopoverPos {
+  top: number;
+  right: number;
+  maxHeight: number;
+}
+
+/**
+ * Where the settings popover goes: under the trigger, right-aligned with it. It is portalled to <body> (the
+ * drawing area clips its children), so on a short drawing area it may use the whole window height.
+ */
+function popoverPos(trigger: HTMLElement): PopoverPos {
+  const r = trigger.getBoundingClientRect();
+  const vh = window.innerHeight;
+  const below = r.bottom + 8;
+  const top = vh - below - POPOVER_EDGE_PX >= POPOVER_MIN_BELOW_PX ? below : POPOVER_EDGE_PX;
+  return {
+    top,
+    right: Math.max(POPOVER_EDGE_PX, document.documentElement.clientWidth - r.right),
+    maxHeight: Math.max(120, vh - top - POPOVER_EDGE_PX),
+  };
+}
 
 /** Floating tool cluster at the top-right of the drawing: view presets, settings and zoom. */
 export function ViewTools() {
@@ -23,18 +50,36 @@ export function ViewTools() {
   const rootRef = useRef<HTMLDivElement>(null);
   const triggerRef = useRef<HTMLButtonElement>(null);
   const popoverRef = useRef<HTMLDivElement>(null);
+  const [pos, setPos] = useState<PopoverPos | null>(null);
+
+  // Place the popover before it is painted, and follow resizes / rotation / scrolling.
+  useLayoutEffect(() => {
+    if (!open) return;
+    const update = () => {
+      if (triggerRef.current) setPos(popoverPos(triggerRef.current));
+    };
+    update();
+    window.addEventListener('resize', update);
+    window.addEventListener('scroll', update, true);
+    return () => {
+      window.removeEventListener('resize', update);
+      window.removeEventListener('scroll', update, true);
+    };
+  }, [open]);
 
   useEffect(() => {
     if (!open) return;
+    // The popover lives in <body> (portal), so "inside" means the tool cluster or the popover.
+    const isInside = (n: Node | null) => !!n && (!!rootRef.current?.contains(n) || !!popoverRef.current?.contains(n));
     // Keyboard users land inside the settings, and get back to the trigger on Escape.
     popoverRef.current?.querySelector<HTMLElement>('button, input')?.focus({ preventScroll: true });
     const onDown = (e: PointerEvent) => {
-      if (!rootRef.current?.contains(e.target as Node)) setOpen(false);
+      if (!isInside(e.target as Node)) setOpen(false);
     };
     const onKey = (e: KeyboardEvent) => {
       if (e.key !== 'Escape') return;
       e.stopPropagation(); // closing the settings must not also clear the selection (App's Escape)
-      const inside = rootRef.current?.contains(document.activeElement);
+      const inside = isInside(document.activeElement);
       setOpen(false);
       if (inside) triggerRef.current?.focus();
     };
@@ -99,69 +144,81 @@ export function ViewTools() {
         </button>
       </div>
 
-      {open && (
-        <div className="settings-popover" role="dialog" aria-label="設定" ref={popoverRef}>
-          <h2 className="settings-title">顯示</h2>
-          <div className="segmented segmented--wrap" role="group" aria-label="顯示">
-            <button type="button" className="btn" aria-pressed={view.showGrid} onClick={toggleGrid}>
-              網格
-            </button>
-            <button type="button" className="btn" aria-pressed={view.showTickLabels} onClick={toggleTickLabels}>
-              刻度數字
-            </button>
-            <button type="button" className="btn" aria-pressed={view.showPointCoords} onClick={togglePointCoords}>
-              座標標籤
-            </button>
-            <button type="button" className="btn" aria-pressed={view.showHiddenLines} onClick={toggleHiddenLines} title="被遮住的邊以虛線顯示">
-              虛線
-            </button>
-          </div>
-          <h2 className="settings-title">其他視角</h2>
-          <div className="segmented segmented--wrap" role="group" aria-label="其他視角">
-            {(['front', 'right'] as const).map((p) => (
-              <button key={p} type="button" className="btn" aria-pressed={view.preset === p} onClick={() => setPreset(p)}>
-                {VIEW_PRESET_LABELS[p]}
+      {open &&
+        createPortal(
+          <div
+            className="settings-popover"
+            role="dialog"
+            aria-label="設定"
+            ref={popoverRef}
+            style={
+              pos
+                ? ({ '--pop-top': `${pos.top}px`, '--pop-right': `${pos.right}px`, '--pop-max': `${pos.maxHeight}px` } as CSSProperties)
+                : undefined
+            }
+          >
+            <h2 className="settings-title">顯示</h2>
+            <div className="segmented segmented--wrap" role="group" aria-label="顯示">
+              <button type="button" className="btn" aria-pressed={view.showGrid} onClick={toggleGrid}>
+                網格
               </button>
-            ))}
-          </div>
-          <h2 className="settings-title">
-            <label htmlFor="rotate-speed">旋轉靈敏度</label>
-          </h2>
-          <div className="rotate-speed" role="group" aria-label="旋轉靈敏度">
-            <button
-              type="button"
-              className="btn rotate-speed-step"
-              aria-label="降低旋轉靈敏度"
-              disabled={rotateSpeed <= ROTATE_SPEED_MIN}
-              onClick={() => setRotateSpeed(rotateSpeed - ROTATE_SPEED_STEP)}
-            >
-              −
-            </button>
-            <input
-              id="rotate-speed"
-              className="rotate-speed-input"
-              type="range"
-              min={ROTATE_SPEED_MIN}
-              max={ROTATE_SPEED_MAX}
-              step={ROTATE_SPEED_STEP}
-              value={rotateSpeed}
-              onChange={(e) => setRotateSpeed(Number(e.target.value))}
-            />
-            <button
-              type="button"
-              className="btn rotate-speed-step"
-              aria-label="提高旋轉靈敏度"
-              disabled={rotateSpeed >= ROTATE_SPEED_MAX}
-              onClick={() => setRotateSpeed(rotateSpeed + ROTATE_SPEED_STEP)}
-            >
-              +
-            </button>
-            <output className="rotate-speed-value" htmlFor="rotate-speed">
-              {rotateSpeed.toFixed(1)}
-            </output>
-          </div>
-        </div>
-      )}
+              <button type="button" className="btn" aria-pressed={view.showTickLabels} onClick={toggleTickLabels}>
+                刻度數字
+              </button>
+              <button type="button" className="btn" aria-pressed={view.showPointCoords} onClick={togglePointCoords}>
+                座標標籤
+              </button>
+              <button type="button" className="btn" aria-pressed={view.showHiddenLines} onClick={toggleHiddenLines} title="被遮住的邊以虛線顯示">
+                虛線
+              </button>
+            </div>
+            <h2 className="settings-title">其他視角</h2>
+            <div className="segmented segmented--wrap" role="group" aria-label="其他視角">
+              {(['front', 'right'] as const).map((p) => (
+                <button key={p} type="button" className="btn" aria-pressed={view.preset === p} onClick={() => setPreset(p)}>
+                  {VIEW_PRESET_LABELS[p]}
+                </button>
+              ))}
+            </div>
+            <h2 className="settings-title">
+              <label htmlFor="rotate-speed">旋轉靈敏度</label>
+            </h2>
+            <div className="rotate-speed" role="group" aria-label="旋轉靈敏度">
+              <button
+                type="button"
+                className="btn rotate-speed-step"
+                aria-label="降低旋轉靈敏度"
+                disabled={rotateSpeed <= ROTATE_SPEED_MIN}
+                onClick={() => setRotateSpeed(rotateSpeed - ROTATE_SPEED_STEP)}
+              >
+                −
+              </button>
+              <input
+                id="rotate-speed"
+                className="rotate-speed-input"
+                type="range"
+                min={ROTATE_SPEED_MIN}
+                max={ROTATE_SPEED_MAX}
+                step={ROTATE_SPEED_STEP}
+                value={rotateSpeed}
+                onChange={(e) => setRotateSpeed(Number(e.target.value))}
+              />
+              <button
+                type="button"
+                className="btn rotate-speed-step"
+                aria-label="提高旋轉靈敏度"
+                disabled={rotateSpeed >= ROTATE_SPEED_MAX}
+                onClick={() => setRotateSpeed(rotateSpeed + ROTATE_SPEED_STEP)}
+              >
+                +
+              </button>
+              <output className="rotate-speed-value" htmlFor="rotate-speed">
+                {rotateSpeed.toFixed(1)}
+              </output>
+            </div>
+          </div>,
+          document.body,
+        )}
 
       <div className="view-tools-group view-tools-zoom" role="group" aria-label="縮放">
         <button type="button" className="vt-btn" aria-label="放大" title="放大" onClick={() => zoom(ZOOM_STEP)}>

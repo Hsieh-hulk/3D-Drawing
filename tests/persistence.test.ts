@@ -161,6 +161,34 @@ describe('autosave', () => {
     h.dispose();
   });
 
+  it('resume without saving keeps the other tab’s autosave and does not bounce it back', () => {
+    const target = new EventTarget();
+    const onExternalChange = vi.fn();
+    const store = makeStore();
+    const h = startAutosave(store, { target, doc: null, onExternalChange });
+
+    mem.data.set(AUTOSAVE_KEY, 'from-other-tab');
+    target.dispatchEvent(storageEvent(AUTOSAVE_KEY, 'from-other-tab'));
+    expect(onExternalChange).toHaveBeenCalledOnce();
+
+    // "Load latest": the store takes the stored state, then resumes without writing it back.
+    addPoint(store, 'A(1,2,3)');
+    h.resume({ save: false });
+    vi.advanceTimersByTime(500);
+    target.dispatchEvent(new Event('pagehide'));
+    expect(mem.getItem(AUTOSAVE_KEY)).toBe('from-other-tab');
+
+    // The same text echoed again is not another external change.
+    target.dispatchEvent(storageEvent(AUTOSAVE_KEY, 'from-other-tab'));
+    expect(onExternalChange).toHaveBeenCalledOnce();
+
+    // Later edits are saved as usual.
+    addPoint(store, 'B(0,1,0)');
+    vi.advanceTimersByTime(500);
+    expect(mem.getItem(AUTOSAVE_KEY)).toContain('"B"');
+    h.dispose();
+  });
+
   it('ignores storage events that echo its own write', () => {
     const target = new EventTarget();
     const onExternalChange = vi.fn();

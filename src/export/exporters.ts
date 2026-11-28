@@ -4,10 +4,19 @@ import { effectivePngScale, pngSize, type ExportFormat, type ExportFrame, type E
 import { frameToPdf } from './pdf';
 import { frameToSvg } from './svg';
 
+/** The canvas' 2D context; throws a readable error when the browser cannot create one. */
+function context2d(canvas: HTMLCanvasElement): CanvasRenderingContext2D {
+  const ctx = canvas.getContext('2d');
+  if (!ctx) throw new Error('此瀏覽器無法建立 2D 畫布');
+  return ctx;
+}
+
 let measureCtx: CanvasRenderingContext2D | null = null;
 /** Text measurement shared by every backend, so label layout is identical in PNG, SVG and PDF. */
 export function measureText(str: string, font: FontSpec): number {
-  measureCtx ??= document.createElement('canvas').getContext('2d')!;
+  measureCtx ??= document.createElement('canvas').getContext('2d');
+  // No 2D canvas: estimate, so building the export frame (during render) cannot crash the dialog.
+  if (!measureCtx) return str.length * font.size * 0.6;
   measureCtx.font = cssFont(font);
   return measureCtx.measureText(str).width;
 }
@@ -19,7 +28,7 @@ export function renderFrameToCanvas(frame: ExportFrame, scale: number, backgroun
   const canvas = document.createElement('canvas');
   canvas.width = size.width;
   canvas.height = size.height;
-  const ctx = canvas.getContext('2d')!;
+  const ctx = context2d(canvas);
   ctx.setTransform(k, 0, 0, k, 0, 0);
   if (background) {
     ctx.fillStyle = background;

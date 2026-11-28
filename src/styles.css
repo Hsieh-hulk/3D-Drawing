@@ -950,6 +950,17 @@ body {
   pointer-events: auto;
 }
 
+.viewport-unsupported {
+  position: absolute;
+  inset: 50% 16px auto;
+  transform: translateY(-50%);
+  z-index: 2;
+  margin: 0;
+  text-align: center;
+  font-size: 14px;
+  color: var(--danger);
+}
+
 .viewport-toast {
   position: absolute;
   left: 50%;
@@ -1043,8 +1054,7 @@ body {
 }
 
 .view-tools-group,
-.view-tools .vt-btn--solo,
-.settings-popover {
+.view-tools .vt-btn--solo {
   pointer-events: auto;
 }
 
@@ -1127,12 +1137,15 @@ body {
 }
 
 .settings-popover {
-  /* Floats over the zoom buttons instead of pushing them below the screen; scrolls on short screens. */
-  position: absolute;
-  top: calc(var(--tap) + 8px);
-  right: 0;
-  z-index: 1;
-  max-height: calc(100cqh - var(--tap) - 32px);
+  /*
+   * Portalled to <body> and fixed to the window (ViewTools sets --pop-*): the drawing area clips its children,
+   * so on a short drawing area the popover could otherwise shrink to a few pixels. Scrolls when still too tall.
+   */
+  position: fixed;
+  top: var(--pop-top, 64px);
+  right: var(--pop-right, 12px);
+  z-index: 20;
+  max-height: var(--pop-max, calc(100dvh - 76px));
   overflow-y: auto;
   overscroll-behavior: contain;
   width: min(320px, calc(100vw - 24px));

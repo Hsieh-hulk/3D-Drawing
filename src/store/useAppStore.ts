@@ -357,7 +357,9 @@ export const useAppStore = create<AppState>((set, get) => {
         });
       }
       set({ externalChange: false });
-      autosave.resume();
+      // Just loaded what is stored: writing it back would only bump savedAt and make the other tab ask again.
+      // Nothing readable stored: save this tab's state so the autosave exists again.
+      autosave.resume({ save: !latest });
     },
     keepThisTab: () => {
       set({ externalChange: false });
