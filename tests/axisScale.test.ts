@@ -182,6 +182,14 @@ describe('projectAutoAxes', () => {
     }
   });
 
+  it('framing a point far from the origin does not hang the grid loop', () => {
+    // "Show all" with A(1e100, 0, 0) centres the view near 5e99, where grid indices pass 2^53.
+    const c = 5e99;
+    const win: AxisWindow = { rect: { minX: c - 10, maxX: c + 10, minY: c - 7, maxY: c + 7 }, pxPerUnit: 48 };
+    const prims = projectAutoAxes(cam, VIEW, occ, win);
+    expect(prims.filter((p) => p.type === 'line' && p.role === 'grid')).toHaveLength(0);
+  });
+
   it('a panned-away axis is simply not drawn', () => {
     const win: AxisWindow = { rect: { minX: 100, maxX: 110, minY: 100, maxY: 107 }, pxPerUnit: 100 };
     const prims = projectAutoAxes(camera('front'), { ...VIEW, showGrid: false }, sceneOccluders(EMPTY_SCENE, camera('front')), win);

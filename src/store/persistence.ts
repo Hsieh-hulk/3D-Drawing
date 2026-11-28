@@ -103,8 +103,13 @@ function parseSaved(text: string): Saved | null {
     let exportOptions: Partial<ExportOptions> | undefined;
     const ex = readStorage(EXPORT_KEY);
     if (ex) {
-      const parsed: unknown = JSON.parse(ex);
-      if (parsed && typeof parsed === 'object') exportOptions = sanitizeExportOptions(parsed as Record<string, unknown>);
+      // Corrupt export preferences only fall back to the defaults; they must not discard the scene.
+      try {
+        const parsed: unknown = JSON.parse(ex);
+        if (parsed && typeof parsed === 'object') exportOptions = sanitizeExportOptions(parsed as Record<string, unknown>);
+      } catch {
+        exportOptions = undefined;
+      }
     }
     return { scene: r.scene, view: r.view, exportOptions };
   } catch {

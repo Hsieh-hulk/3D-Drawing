@@ -20,6 +20,9 @@ export function App() {
     const onKey = (e: KeyboardEvent) => {
       // A modal dialog (export) owns the keyboard: shortcuts must not edit the scene behind it.
       if (document.querySelector('dialog[open]')) return;
+      // Same for a non-modal dialog (the settings popover): Delete on one of its buttons must not remove the
+      // selected object behind it.
+      if ((e.target as Element | null)?.closest?.('[role="dialog"]')) return;
       const s = useAppStore.getState();
       const mod = e.ctrlKey || e.metaKey;
       // Escape / Ctrl+Z while still holding a dragged point: cancel the drag and put the point back.

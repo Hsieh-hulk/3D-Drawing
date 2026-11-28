@@ -397,15 +397,28 @@ export function projectAutoAxes(cam: ViewCamera, view: ViewSettings, occluders: 
       };
       const gx = family(gapX, range.x[1] - range.x[0]);
       const gy = family(gapY, range.y[1] - range.y[0]);
+      // Grid line indices [a, b], or null when they are unusable: far from the origin (e.g. after framing a
+      // point at 1e17) the indices pass 2^53, i++ stops changing i and the loop would never end.
+      const indexRange = (lo: number, hi: number, g: number): [number, number] | null => {
+        const a = Math.ceil(lo / g);
+        const b = Math.floor(hi / g);
+        return Number.isSafeInteger(a) && Number.isSafeInteger(b) && b - a <= MAX_GRID_LINES * 10 ? [a, b] : null;
+      };
       const [y0, y1] = range.y;
       const [x0, x1] = range.x;
-      for (let i = Math.ceil(x0 / gx); i <= Math.floor(x1 / gx); i++) {
-        const x = clean(i * gx);
-        prims.push({ type: 'line', a: P([x, y0, 0]), b: P([x, y1, 0]), hidden: false, color: GRID_COLOR, role: 'grid' });
+      const ix = indexRange(x0, x1, gx);
+      const iy = indexRange(y0, y1, gy);
+      if (ix) {
+        for (let i = ix[0]; i <= ix[1]; i++) {
+          const x = clean(i * gx);
+          prims.push({ type: 'line', a: P([x, y0, 0]), b: P([x, y1, 0]), hidden: false, color: GRID_COLOR, role: 'grid' });
+        }
       }
-      for (let i = Math.ceil(y0 / gy); i <= Math.floor(y1 / gy); i++) {
-        const y = clean(i * gy);
-        prims.push({ type: 'line', a: P([x0, y, 0]), b: P([x1, y, 0]), hidden: false, color: GRID_COLOR, role: 'grid' });
+      if (iy) {
+        for (let i = iy[0]; i <= iy[1]; i++) {
+          const y = clean(i * gy);
+          prims.push({ type: 'line', a: P([x0, y, 0]), b: P([x1, y, 0]), hidden: false, color: GRID_COLOR, role: 'grid' });
+        }
       }
     }
   }
