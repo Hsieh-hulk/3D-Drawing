@@ -6,3 +6,6 @@ dist
 tsconfig.tsbuildinfo
 
 graphify-out
+
+# Local QA simulation output (reports, scripts, screenshots)
+qa-sim-output/
