@@ -1,4 +1,4 @@
-import { useEffect, useRef } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { useAppStore } from '../store/useAppStore';
 import { SceneController } from './SceneController';
 import { viewportRegistry } from './viewportRegistry';
@@ -6,6 +6,8 @@ import { viewportRegistry } from './viewportRegistry';
 export function Viewport() {
   const containerRef = useRef<HTMLDivElement>(null);
   const controllerRef = useRef<SceneController | null>(null);
+  /** The browser could not create a 2D canvas (blocked or out of memory): show a message instead. */
+  const [unsupported, setUnsupported] = useState(false);
   const view = useAppStore((s) => s.view);
   const rotateSpeed = useAppStore((s) => s.rotateSpeed);
   const viewRequestId = useAppStore((s) => s.viewRequestId);
@@ -24,15 +26,21 @@ export function Viewport() {
     const container = containerRef.current;
     if (!container) return;
     const store = useAppStore.getState;
-    const controller = new SceneController(container, {
-      onSelect: (id) => store().select(id),
-      onDragStart: () => store().beginDrag(),
-      onDragMove: (id, pos) => store().movePointLive(id, pos),
-      onDragCancel: () => store().cancelDrag(),
-      onPlace: (pos) => store().addPointAt(pos),
-      onConnect: (a, b) => store().connectPoints(a, b),
-      onFaceVertex: (id) => store().toggleFaceVertex(id),
-    });
+    let controller: SceneController;
+    try {
+      controller = new SceneController(container, {
+        onSelect: (id) => store().select(id),
+        onDragStart: () => store().beginDrag(),
+        onDragMove: (id, pos) => store().movePointLive(id, pos),
+        onDragCancel: () => store().cancelDrag(),
+        onPlace: (pos) => store().addPointAt(pos),
+        onConnect: (a, b) => store().connectPoints(a, b),
+        onFaceVertex: (id) => store().toggleFaceVertex(id),
+      });
+    } catch {
+      setUnsupported(true);
+      return;
+    }
     controllerRef.current = controller;
     viewportRegistry.current = controller;
     const state = store();
@@ -140,6 +148,11 @@ export function Viewport() {
         e.preventDefault();
       }}
     >
+      {unsupported && (
+        <p className="viewport-unsupported" role="alert">
+          此瀏覽器無法使用 2D 畫布，請改用最新版 Chrome、Edge 或 Safari。
+        </p>
+      )}
       <div className="viewport-tools" role="group" aria-label="繪製工具">
         <button
           type="button"

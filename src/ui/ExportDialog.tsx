@@ -97,10 +97,15 @@ export function ExportDialog({ open, onClose }: { open: boolean; onClose: () => 
   useEffect(() => {
     const host = previewRef.current;
     if (!host || !frame) return;
-    const canvas = renderFrameToCanvas(frame, Math.min(window.devicePixelRatio || 1, 2), opts.transparent ? null : '#ffffff');
-    canvas.className = 'ex-preview-canvas';
-    canvas.style.aspectRatio = `${frame.width} / ${frame.height}`;
-    host.replaceChildren(canvas);
+    try {
+      const canvas = renderFrameToCanvas(frame, Math.min(window.devicePixelRatio || 1, 2), opts.transparent ? null : '#ffffff');
+      canvas.className = 'ex-preview-canvas';
+      canvas.style.aspectRatio = `${frame.width} / ${frame.height}`;
+      host.replaceChildren(canvas);
+    } catch (err) {
+      host.replaceChildren();
+      setStatus({ ok: false, text: `無法顯示預覽：${err instanceof Error ? err.message : String(err)}` });
+    }
   }, [frame, opts.transparent]);
 
   const set = (patch: Partial<ExportOptions>) => {

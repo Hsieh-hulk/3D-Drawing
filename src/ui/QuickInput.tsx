@@ -59,19 +59,21 @@ export function QuickInput() {
       const t = e.target;
       if (t === inputRef.current || !isKeypadField(t)) return;
       otherRef.current = t;
-      // With the on-screen keyboard open, keep the system keyboard from covering it (fields that set their own
-      // inputMode are left alone).
-      if (keypadRef.current && !t.hasAttribute('inputmode')) {
+      // With the on-screen keyboard open, keep the system keyboard from covering it. Fields with their own
+      // inputMode (solid sizes use "decimal") get it back on blur; '' marks a field that had none.
+      if (keypadRef.current && t.dataset.kbdInputmode === undefined) {
+        t.dataset.kbdInputmode = t.getAttribute('inputmode') ?? '';
         t.setAttribute('inputmode', 'none');
-        t.dataset.kbdInputmode = '1';
       }
     };
     const onFocusOut = (e: FocusEvent) => {
       const t = e.target;
       if (t !== otherRef.current) return;
       otherRef.current = null;
-      if (t instanceof HTMLInputElement && t.dataset.kbdInputmode) {
-        t.removeAttribute('inputmode');
+      if (t instanceof HTMLInputElement && t.dataset.kbdInputmode !== undefined) {
+        const prev = t.dataset.kbdInputmode;
+        if (prev) t.setAttribute('inputmode', prev);
+        else t.removeAttribute('inputmode');
         delete t.dataset.kbdInputmode;
       }
     };
