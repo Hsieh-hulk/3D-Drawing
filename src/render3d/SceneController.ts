@@ -54,6 +54,8 @@ export interface InteractionCallbacks {
   onConnect(fromId: string, toId: string): void;
   /** Face tool: tapped a point. */
   onFaceVertex(id: string): void;
+  /** The user rotated the view (drag or arrow keys); not called for pan, zoom or preset moves. */
+  onUserRotate(): void;
 }
 
 export type DrawTool = 'line' | 'face' | null;
@@ -92,6 +94,8 @@ export class SceneController {
   private readonly resizeObserver: ResizeObserver;
   private frameId = 0;
   private transition: { from: OrbitAngles; to: OrbitAngles; start: number } | null = null;
+  /** Camera orientation when the current user gesture began; null once reported or after a preset move. */
+  private gestureQuat: THREE.Quaternion | null = null;
   private dirty = true;
   private width = 0;
   private height = 0;
@@ -145,9 +149,15 @@ export class SceneController {
     this.controls.touches = { ONE: THREE.TOUCH.ROTATE, TWO: THREE.TOUCH.DOLLY_PAN };
     this.controls.addEventListener('start', () => {
       this.transition = null;
+      this.gestureQuat = this.camera.quaternion.clone();
     });
     this.controls.addEventListener('change', () => {
       this.dirty = true;
+      // Pan and zoom leave the orientation untouched, so only a real rotation passes this check.
+      if (this.gestureQuat && this.camera.quaternion.angleTo(this.gestureQuat) > 1e-3) {
+        this.gestureQuat = null;
+        this.callbacks.onUserRotate();
+      }
     });
 
     // Capture phase on the container runs before OrbitControls' listeners on the canvas.
@@ -215,6 +225,7 @@ export class SceneController {
     this.camera.lookAt(target);
     this.controls.update();
     this.dirty = true;
+    this.callbacks.onUserRotate();
   }
 
   /**
@@ -272,6 +283,7 @@ export class SceneController {
   goToPreset(preset: ViewPreset, animate = true): void {
     // Flush leftover damping momentum from a previous drag. Near the top-view pole even a tiny
     // residual azimuth delta visibly rotates the whole view, so it must be zeroed before moving.
+    this.gestureQuat = null; // programmatic move: must not be mistaken for a user rotation
     this.controls.enableDamping = false;
     this.controls.update();
     this.controls.enableDamping = true;
