@@ -1,16 +1,31 @@
 :root {
-  --bg: #f4f5f7;
+  /* "Float" theme: rounded sheets resting on a quiet tinted ground; teal accent sits between the y and z axes. */
+  --bg: #e8edf1;
   --surface: #ffffff;
-  --border: #dde1e6;
-  --text: #1d232b;
-  --text-muted: #5f6873;
-  --accent: #2f6fd6;
-  --accent-soft: #e6eefb;
-  --radius: 10px;
+  --surface-2: #eef2f5; /* fields, chips, segmented track */
+  --surface-3: #f5f8fa; /* grouped blocks, object rows */
+  --pressed: #e3eaef;
+  --hover: rgba(23, 34, 43, 0.06);
+  --border: #e1e7ec;
+  --border-strong: #c5ced6;
+  --text: #17222b;
+  --text-muted: #5d6c79; /* ≥4.5:1 on every surface */
+  /* Slightly deeper than the preview's #0f8f86 so white text on it and it on --accent-soft pass WCAG AA. */
+  --accent: #0a7770;
+  --accent-hover: #08625c;
+  --accent-soft: #dcf2ef;
+  --radius: 14px;
+  --radius-lg: 22px;
+  --shadow: 0 1px 2px rgba(23, 34, 43, 0.06), 0 8px 24px rgba(23, 34, 43, 0.08);
+  --shadow-float: 0 1px 3px rgba(23, 34, 43, 0.12), 0 8px 22px rgba(23, 34, 43, 0.14);
+  --shadow-thumb: 0 1px 2px rgba(23, 34, 43, 0.14), 0 2px 8px rgba(23, 34, 43, 0.08);
+  --glass: rgba(255, 255, 255, 0.86);
+  --key-tray: #dfe6ec;
   --tap: 44px;
   --panel-w: 340px;
-  --danger: #c0392b;
-  --ok: #1e7e45;
+  --danger: #cf3f36;
+  --danger-soft: #fdeceb;
+  --ok: #1b7a47;
   --x: #d1453b;
   --y: #2e9d5b;
   --z: #2f6fd6;
@@ -84,17 +99,19 @@ body {
   align-items: center;
   gap: 12px;
   flex-wrap: nowrap;
-  /* Standalone (home-screen) mode draws the status bar over the page: keep the toolbar below it on an opaque background. */
-  padding: max(8px, env(safe-area-inset-top)) max(12px, env(safe-area-inset-right)) 8px max(12px, env(safe-area-inset-left));
+  /* Floating bar. Standalone (home-screen) mode draws the status bar over the page: the top margin keeps it below. */
+  margin: max(10px, env(safe-area-inset-top)) max(12px, env(safe-area-inset-right)) 0 max(12px, env(safe-area-inset-left));
+  padding: 4px 8px 4px 14px;
+  border-radius: 20px;
   background: var(--surface);
-  border-bottom: 1px solid var(--border);
+  box-shadow: var(--shadow);
 }
 
 .toolbar-title {
   flex-shrink: 0;
   margin: 0;
-  font-size: 17px;
-  font-weight: 650;
+  font-size: 16px;
+  font-weight: 700;
   white-space: nowrap;
 }
 
@@ -117,11 +134,14 @@ body {
   display: none;
 }
 
+/* Pill track; the pressed button is a white thumb sitting in it. */
 .segmented {
   display: flex;
   flex-shrink: 0;
-  border: 1px solid var(--border);
-  border-radius: var(--radius);
+  gap: 2px;
+  padding: 3px;
+  border-radius: 999px;
+  background: var(--surface-2);
   overflow: hidden;
 }
 
@@ -130,27 +150,28 @@ body {
   min-width: var(--tap);
   padding: 0 14px;
   border: 0;
-  border-right: 1px solid var(--border);
-  background: var(--surface);
+  border-radius: 999px;
+  background: transparent;
   color: var(--text);
   font: inherit;
   font-size: 15px;
+  font-weight: 600;
   cursor: pointer;
   touch-action: manipulation;
 }
 
-.segmented .btn:last-child {
-  border-right: 0;
+.segmented .btn {
+  transition: background-color 0.15s ease, color 0.15s ease, box-shadow 0.15s ease;
 }
 
 .btn:hover {
-  background: #f0f2f5;
+  background: var(--hover);
 }
 
 .btn[aria-pressed='true'] {
-  background: var(--accent-soft);
+  background: var(--surface);
   color: var(--accent);
-  font-weight: 600;
+  box-shadow: var(--shadow-thumb);
 }
 
 .btn:focus-visible {
@@ -159,10 +180,13 @@ body {
 }
 
 /* ---------- Workspace ---------- */
+/* Panel and drawing are two rounded sheets on the tinted ground. */
 .workspace {
   flex: 1;
   display: flex;
+  gap: 12px;
   min-height: 0;
+  padding: 12px max(12px, env(safe-area-inset-right)) 12px max(12px, env(safe-area-inset-left));
 }
 
 .stage {
@@ -173,6 +197,9 @@ body {
   overflow: hidden;
   container-type: size;
   container-name: stage;
+  border-radius: var(--radius-lg);
+  background: var(--surface);
+  box-shadow: var(--shadow);
 }
 
 .panel {
@@ -180,15 +207,16 @@ body {
   width: var(--panel-w);
   flex-shrink: 0;
   overflow-y: auto;
-  padding: 16px;
+  padding: 18px;
+  border-radius: var(--radius-lg);
   background: var(--surface);
-  border-right: 1px solid var(--border);
+  box-shadow: var(--shadow);
 }
 
 .panel-title {
   margin: 0 0 12px;
-  font-size: 15px;
-  font-weight: 650;
+  font-size: 17px;
+  font-weight: 800;
 }
 
 .panel-empty {
@@ -210,6 +238,7 @@ body {
   position: absolute;
   inset: 0;
   overflow: hidden;
+  border-radius: var(--radius-lg);
   background: #fff;
   /* Belt and braces for the drawing surface: never selectable, no callout, no tap flash. */
   -webkit-user-select: none;
@@ -230,12 +259,13 @@ body {
 
 .viewport-hint {
   position: absolute;
-  left: 12px;
-  bottom: 10px;
+  left: 16px;
+  bottom: 14px;
   margin: 0;
   padding: 4px 10px;
   border-radius: 999px;
-  background: rgba(255, 255, 255, 0.85);
+  background: rgba(255, 255, 255, 0.92);
+  box-shadow: 0 1px 4px rgba(23, 34, 43, 0.1);
   color: var(--text-muted);
   font-size: 12px;
   pointer-events: none;
@@ -247,9 +277,9 @@ body {
   min-height: var(--tap);
   min-width: 0;
   padding: 0 10px;
-  border: 1px solid var(--border);
-  border-radius: 8px;
-  background: var(--surface);
+  border: 1.5px solid transparent;
+  border-radius: 12px;
+  background: var(--surface-2);
   color: var(--text);
   font: inherit;
   font-size: 16px; /* >= 16px prevents iOS Safari from zooming on focus */
@@ -259,35 +289,37 @@ body {
   outline: 2px solid var(--accent);
   outline-offset: -1px;
   border-color: var(--accent);
+  background: var(--surface);
+  box-shadow: 0 0 0 4px var(--accent-soft);
 }
 
 .field[aria-invalid='true'] {
   border-color: var(--danger);
-  background: #fff6f5;
+  background: var(--danger-soft);
 }
 
 .btn-primary {
   border: 0;
-  border-radius: 8px;
+  border-radius: 999px;
   background: var(--accent);
   color: #fff;
   font-weight: 600;
 }
 
 .btn-primary:hover {
-  background: #2760bd;
+  background: var(--accent-hover);
 }
 
 .btn-outline {
   border: 1px solid var(--border);
-  border-radius: 8px;
+  border-radius: 999px;
 }
 
 .btn-small {
   min-height: 36px;
   padding: 0 10px;
   border: 1px solid var(--border);
-  border-radius: 8px;
+  border-radius: 999px;
   font-size: 13px;
 }
 
@@ -341,16 +373,16 @@ body {
   min-width: var(--tap);
   height: var(--tap);
   padding: 0 8px;
-  border: 1px solid var(--border);
-  border-radius: var(--radius);
-  background: var(--surface);
+  border: 1px solid transparent;
+  border-radius: 999px;
+  background: var(--surface-2);
   color: var(--text);
   cursor: pointer;
   touch-action: manipulation;
 }
 
 .kbd-toggle:hover {
-  background: #eef0f3;
+  background: var(--accent-soft);
 }
 
 .kbd-toggle[aria-expanded='true'] {
@@ -365,9 +397,11 @@ body {
 }
 
 .kbd-panel {
-  padding: 10px max(12px, env(safe-area-inset-right)) max(10px, env(safe-area-inset-bottom)) max(12px, env(safe-area-inset-left));
-  background: #1c1f23;
-  border-top: 1px solid #000;
+  margin: 0 max(12px, env(safe-area-inset-right)) 12px max(12px, env(safe-area-inset-left));
+  padding: 10px 12px max(10px, env(safe-area-inset-bottom));
+  border-radius: var(--radius-lg);
+  background: var(--key-tray);
+  box-shadow: var(--shadow);
 }
 
 .keypad {
@@ -403,48 +437,52 @@ body {
 .kbd-key {
   min-width: 0;
   padding: 0;
-  border: 1px solid rgba(255, 255, 255, 0.1);
-  border-radius: 6px;
-  background: #2b3036;
-  color: #fff;
+  border: 0;
+  border-radius: 12px;
+  background: var(--surface);
+  color: var(--text);
   font-family: 'Times New Roman', 'Cambria Math', serif;
   font-size: 19px;
+  box-shadow: 0 1px 0 rgba(23, 34, 43, 0.18);
   cursor: pointer;
   touch-action: manipulation;
+  transition: background-color 0.1s ease, transform 0.1s ease;
 }
 
 .kbd-key:hover {
-  background: #3a4048;
+  background: var(--surface-3);
 }
 
 .kbd-key:active {
-  background: #4a515a;
+  background: var(--pressed);
+  transform: scale(0.97);
 }
 
 .kbd-key:focus-visible {
-  outline: 2px solid #fff;
+  outline: 2px solid var(--accent);
   outline-offset: -3px;
 }
 
 .kbd-key.key-fn {
-  background: #3a4048;
+  background: var(--surface-2);
   font-family: inherit;
   font-size: 15px;
 }
 
 .kbd-key.key-fn:hover {
-  background: #4a515a;
+  background: var(--pressed);
 }
 
 .kbd-key.key-enter {
-  border-color: transparent;
   background: var(--accent);
+  color: #fff;
   font-family: inherit;
   font-size: 22px;
+  box-shadow: none;
 }
 
 .kbd-key.key-enter:hover {
-  background: #2760bd;
+  background: var(--accent-hover);
 }
 
 .kbd-key.key-span2 {
@@ -504,22 +542,25 @@ body {
   min-width: var(--tap);
   min-height: 36px;
   padding: 0 10px;
-  border: 1px solid var(--border);
+  border: 1px solid transparent;
   border-radius: 999px;
-  background: #f7f8fa;
+  background: var(--surface-2);
   color: var(--text);
   font: inherit;
   font-size: 13px;
   cursor: pointer;
 }
 
+.chip:hover {
+  background: var(--accent-soft);
+}
+
 /* ---------- Connect two points ---------- */
 .connect {
   margin-bottom: 12px;
   padding: 10px;
-  border: 1px solid var(--border);
-  border-radius: var(--radius);
-  background: #fafbfc;
+  border-radius: 16px;
+  background: var(--surface-3);
 }
 
 .connect-row {
@@ -569,8 +610,7 @@ body {
   align-items: center;
   justify-content: space-between;
   margin: 4px 0 8px;
-  padding-top: 12px;
-  border-top: 1px solid var(--border);
+  padding-top: 8px;
 }
 
 .panel-heading .panel-title {
@@ -584,7 +624,7 @@ body {
 .obj-section-title {
   margin: 0 0 6px;
   font-size: 13px;
-  font-weight: 600;
+  font-weight: 700;
   color: var(--text-muted);
 }
 
@@ -603,15 +643,21 @@ body {
 
 .obj-row {
   padding: 6px 6px 6px 8px;
-  border: 1px solid var(--border);
-  border-radius: var(--radius);
-  background: var(--surface);
+  border: 1.5px solid transparent;
+  border-radius: 16px;
+  background: var(--surface-3);
   cursor: pointer;
+  transition: border-color 0.15s ease, background-color 0.15s ease;
+}
+
+.obj-row:hover {
+  background: var(--surface-2);
 }
 
 .obj-row.is-selected {
   border-color: var(--accent);
-  box-shadow: 0 0 0 2px var(--accent-soft);
+  background: var(--surface);
+  box-shadow: 0 0 0 4px var(--accent-soft);
 }
 
 .obj-row.is-hidden {
@@ -680,14 +726,14 @@ body {
   display: grid;
   place-items: center;
   border: 0;
-  border-radius: 8px;
+  border-radius: 999px;
   background: transparent;
   color: var(--text-muted);
   cursor: pointer;
 }
 
 .icon-btn:hover {
-  background: #f0f2f5;
+  background: var(--hover);
   color: var(--text);
 }
 
@@ -771,9 +817,8 @@ body {
 /* ---------- Solid templates ---------- */
 .solid-form {
   margin-bottom: 12px;
-  border: 1px solid var(--border);
-  border-radius: var(--radius);
-  background: #fafbfc;
+  border-radius: 16px;
+  background: var(--surface-3);
 }
 
 .solid-form summary {
@@ -832,7 +877,8 @@ body {
   display: flex;
   flex-wrap: wrap;
   align-items: center;
-  gap: 6px;
+  /* 26px chip + 18px gap = 44px pitch: each chip's 44px hit area (below) meets its neighbour's without overlapping. */
+  gap: 18px;
   margin-top: 8px;
 }
 
@@ -845,8 +891,17 @@ body {
   border-radius: 50%;
   box-shadow: 0 0 0 1px var(--border);
   cursor: pointer;
-  overflow: hidden;
   flex-shrink: 0;
+}
+
+/*
+ * The dot stays 26px; the tappable area grows to 44px (touch-target minimum).
+ * inset is measured from the padding box (26px minus the 2px border on each side = 22px), hence -11px.
+ */
+.color-chip::after {
+  content: '';
+  position: absolute;
+  inset: -11px;
 }
 
 .color-chip[aria-pressed='true'] {
@@ -909,23 +964,22 @@ body {
   top: 12px;
   left: 12px;
   z-index: 2;
-  border: 1px solid var(--border);
+  border: 0;
   border-radius: 999px;
   padding: 0 16px;
   background: rgba(255, 255, 255, 0.95);
-  box-shadow: 0 2px 8px rgba(15, 23, 42, 0.08);
+  box-shadow: 0 2px 10px rgba(23, 34, 43, 0.14);
   font-size: 14px;
+  font-weight: 700;
 }
 
 .place-btn.is-on {
-  border-color: var(--accent);
   background: var(--accent);
   color: #fff;
-  font-weight: 600;
 }
 
 .place-btn.is-on:hover {
-  background: #2760bd;
+  background: var(--accent-hover);
 }
 
 .viewport.is-placing .viewport-canvas {
@@ -934,10 +988,10 @@ body {
 
 .viewport-tools {
   position: absolute;
-  top: 12px;
-  left: 12px;
+  top: 16px;
+  left: 16px;
   /* Leave the top-right column to .view-tools so wrapped buttons (完成 / 取消) never slide under it. */
-  right: calc(3 * var(--tap) + 8px + 24px + env(safe-area-inset-right));
+  right: calc(3 * var(--tap) + 8px + 40px + env(safe-area-inset-right));
   z-index: 2;
   display: flex;
   flex-wrap: wrap;
@@ -971,14 +1025,14 @@ body {
   padding: 6px 14px;
   border-radius: 999px;
   font-size: 13px;
-  background: rgba(29, 35, 43, 0.88);
+  background: rgba(23, 34, 43, 0.88);
   color: #fff;
   pointer-events: none;
   white-space: nowrap;
 }
 
 .viewport-toast.is-error {
-  background: #c43d33;
+  background: var(--danger);
 }
 
 .viewport.is-drawing .viewport-canvas {
@@ -1042,8 +1096,8 @@ body {
 /* ---------- Floating view tools (top-right of the drawing) ---------- */
 .view-tools {
   position: absolute;
-  top: 12px;
-  right: max(12px, env(safe-area-inset-right));
+  top: 16px;
+  right: max(16px, env(safe-area-inset-right));
   z-index: 5;
   display: flex;
   flex-direction: column;
@@ -1063,12 +1117,15 @@ body {
   gap: 8px;
 }
 
+/* Frosted light tools over the drawing. backdrop-filter stays on these small groups only (cost on iPad). */
 .view-tools-group {
   display: flex;
-  border-radius: var(--radius);
+  border-radius: 18px;
   overflow: hidden;
-  background: #2b3036;
-  box-shadow: 0 2px 8px rgba(15, 23, 42, 0.25);
+  background: var(--glass);
+  -webkit-backdrop-filter: blur(14px);
+  backdrop-filter: blur(14px);
+  box-shadow: var(--shadow-float);
 }
 
 .view-tools-zoom {
@@ -1083,33 +1140,38 @@ body {
   height: var(--tap);
   padding: 0;
   border: 0;
-  background: #2b3036;
-  color: #fff;
+  background: transparent;
+  color: var(--text);
   cursor: pointer;
   touch-action: manipulation;
+  transition: background-color 0.15s ease, color 0.15s ease;
 }
 
 .vt-btn:hover {
-  background: #3a4048;
+  background: var(--hover);
 }
 
 .vt-btn[aria-pressed='true'],
 .vt-btn[aria-expanded='true'] {
   background: var(--accent);
+  color: #fff;
 }
 
 .vt-btn:focus-visible {
-  outline: 2px solid #fff;
+  outline: 2px solid var(--accent);
   outline-offset: -3px;
 }
 
 .vt-btn--solo {
-  border-radius: var(--radius);
-  box-shadow: 0 2px 8px rgba(15, 23, 42, 0.25);
+  border-radius: 18px;
+  background: var(--glass);
+  -webkit-backdrop-filter: blur(14px);
+  backdrop-filter: blur(14px);
+  box-shadow: var(--shadow-float);
 }
 
 .view-tools-zoom .vt-btn + .vt-btn {
-  border-top: 1px solid rgba(255, 255, 255, 0.15);
+  border-top: 1px solid rgba(23, 34, 43, 0.08);
 }
 
 .panel-toggle {
@@ -1123,7 +1185,8 @@ body {
   height: 64px;
   margin-top: -32px;
   border-radius: 0 var(--radius) var(--radius) 0;
-  box-shadow: 0 2px 8px rgba(15, 23, 42, 0.25);
+  background: rgba(255, 255, 255, 0.9);
+  box-shadow: 0 2px 10px rgba(23, 34, 43, 0.16);
 }
 
 .panel-toggle::after {
@@ -1150,10 +1213,9 @@ body {
   overscroll-behavior: contain;
   width: min(320px, calc(100vw - 24px));
   padding: 12px 14px 14px;
-  border: 1px solid var(--border);
-  border-radius: var(--radius);
+  border-radius: 20px;
   background: var(--surface);
-  box-shadow: 0 6px 24px rgba(15, 23, 42, 0.22);
+  box-shadow: 0 2px 6px rgba(23, 34, 43, 0.1), 0 18px 48px rgba(23, 34, 43, 0.22);
 }
 
 .settings-title {
@@ -1173,21 +1235,25 @@ body {
   grid-template-columns: 1fr 1fr;
   gap: 8px;
   margin-bottom: 14px;
+  padding: 0;
   border: 0;
   border-radius: 0;
+  background: transparent;
   overflow: visible;
 }
 
 .segmented--wrap .btn {
   min-width: 0;
   padding: 0 8px;
-  border: 1px solid var(--border);
+  border: 1.5px solid var(--border);
   border-radius: var(--radius);
   white-space: nowrap;
 }
 
 .segmented--wrap .btn[aria-pressed='true'] {
   border-color: var(--accent);
+  background: var(--accent-soft);
+  box-shadow: none;
 }
 
 .settings-popover .rotate-speed {
@@ -1242,10 +1308,10 @@ body {
   max-height: calc(100dvh - 32px);
   padding: 0;
   border: 0;
-  border-radius: 14px;
+  border-radius: 26px;
   background: var(--surface);
   color: var(--text);
-  box-shadow: 0 20px 60px rgba(15, 23, 42, 0.25);
+  box-shadow: 0 20px 60px rgba(23, 34, 43, 0.25);
   overflow-y: auto;
 }
 
@@ -1271,7 +1337,7 @@ body {
 }
 
 .export-dialog::backdrop {
-  background: rgba(15, 23, 42, 0.35);
+  background: rgba(23, 34, 43, 0.35);
 }
 
 .ex-header {
@@ -1283,7 +1349,6 @@ body {
   justify-content: space-between;
   padding: 8px 8px 8px 20px;
   background: var(--surface);
-  border-bottom: 1px solid var(--border);
 }
 
 .ex-header h2 {
@@ -1299,7 +1364,7 @@ body {
 }
 
 .close-btn:hover {
-  background: #eef0f3;
+  background: var(--surface-2);
 }
 
 .close-btn:focus-visible {
@@ -1317,16 +1382,15 @@ body {
   min-height: 160px;
   max-height: 38dvh;
   padding: 8px;
-  border: 1px solid var(--border);
-  border-radius: var(--radius);
-  background: #fff;
+  border-radius: 16px;
+  background: var(--surface-3);
   overflow: hidden;
 }
 
 .ex-preview.is-transparent {
   background-color: #fff;
-  background-image: linear-gradient(45deg, #eef0f3 25%, transparent 25%), linear-gradient(-45deg, #eef0f3 25%, transparent 25%),
-    linear-gradient(45deg, transparent 75%, #eef0f3 75%), linear-gradient(-45deg, transparent 75%, #eef0f3 75%);
+  background-image: linear-gradient(45deg, var(--surface-2) 25%, transparent 25%), linear-gradient(-45deg, var(--surface-2) 25%, transparent 25%),
+    linear-gradient(45deg, transparent 75%, var(--surface-2) 75%), linear-gradient(-45deg, transparent 75%, var(--surface-2) 75%);
   background-size: 16px 16px;
   background-position: 0 0, 0 8px, 8px -8px, -8px 0;
 }
@@ -1400,7 +1464,6 @@ body {
   display: flex;
   gap: 8px;
   padding: 8px 20px 0;
-  border-top: 1px solid var(--border);
 }
 
 .ex-actions .btn {
@@ -1481,6 +1544,16 @@ summary:focus-visible,
 @media (max-width: 767px), (max-width: 1023px) and (orientation: portrait) {
   .workspace {
     flex-direction: column;
+    gap: 10px;
+    padding: 10px max(10px, env(safe-area-inset-right)) 10px max(10px, env(safe-area-inset-left));
+  }
+
+  .toolbar {
+    margin: max(8px, env(safe-area-inset-top)) max(10px, env(safe-area-inset-right)) 0 max(10px, env(safe-area-inset-left));
+  }
+
+  .kbd-panel {
+    margin: 0 max(10px, env(safe-area-inset-right)) 10px max(10px, env(safe-area-inset-left));
   }
 
   .panel {
@@ -1491,9 +1564,6 @@ summary:focus-visible,
     max-height: 44dvh;
     padding: 0;
     overflow: hidden;
-    border-right: 0;
-    border-top: 1px solid var(--border);
-    box-shadow: 0 -4px 16px rgba(15, 23, 42, 0.06);
   }
 
   .panel-handle {
@@ -1505,6 +1575,7 @@ summary:focus-visible,
     padding: 0 16px;
     border: 0;
     border-bottom: 1px solid var(--border);
+    border-radius: var(--radius-lg) var(--radius-lg) 0 0;
     background: var(--surface);
     color: var(--text);
     font: inherit;
@@ -1524,7 +1595,7 @@ summary:focus-visible,
     margin-top: -36px;
     margin-left: -18px;
     border-radius: 2px;
-    background: #c9ced6;
+    background: var(--border-strong);
   }
 
   .panel-handle-count {
@@ -1704,6 +1775,16 @@ summary:focus-visible,
     outline: 2px solid Highlight;
   }
 
+  /* Shadows are dropped in forced colours: give the floating sheets an edge instead. */
+  .toolbar,
+  .panel,
+  .stage,
+  .kbd-panel,
+  .view-tools-group,
+  .settings-popover {
+    border: 1px solid ButtonBorder;
+  }
+
   .viewport:focus-visible,
   .obj-row:focus-visible {
     outline: 2px solid Highlight;
@@ -1744,6 +1825,17 @@ summary:focus-visible,
     display: block;
     height: 95vh;
     overflow: visible;
+  }
+
+  /* Full-page drawing: drop the floating-sheet margins, corners and shadow. */
+  .workspace {
+    padding: 0;
+  }
+
+  .stage,
+  .viewport {
+    border-radius: 0;
+    box-shadow: none;
   }
 
   .viewport:focus-visible {
