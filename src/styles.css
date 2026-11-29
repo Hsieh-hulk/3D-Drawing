@@ -23,7 +23,7 @@
   --key-tray: #dfe6ec;
   --tap: 44px;
   --panel-w: 340px;
-  --danger: #cf3f36;
+  --danger: #bd3a31; /* error text stays ≥4.5:1 on --surface-3 / --surface-2 rows (was #cf3f36, 4.46 on --surface-3) */
   --danger-soft: #fdeceb;
   --ok: #1b7a47;
   --x: #d1453b;
@@ -1655,6 +1655,14 @@ summary:focus-visible,
     max-height: 50dvh;
   }
 
+  /*
+   * On-screen keypad open: the sheet gives up height so the drawing is not squeezed to its minimum.
+   * The input row stays visible (the body scrolls); a height the user dragged to is left alone.
+   */
+  .app:has(.kbd-panel) .panel:not(.has-custom-height) {
+    max-height: 28dvh;
+  }
+
   .keypad {
     gap: 8px;
   }
@@ -1720,16 +1728,26 @@ summary:focus-visible,
  * leaving 7 columns that reach ~44px.
  */
 @media (max-width: 480px) {
+  /* Shorter keys (38px rows, 4px gaps) give the drawing ~40px back when the keypad is open. */
+  .kbd-panel {
+    padding-top: 8px;
+    padding-bottom: max(8px, env(safe-area-inset-bottom));
+  }
+
   .keypad {
     flex-wrap: wrap;
-    gap: 6px;
+    gap: 4px;
+  }
+
+  .kbd-block {
+    grid-template-rows: repeat(4, 38px);
   }
 
   .kbd-block--fn {
     order: -1;
     flex: 1 1 100%;
     grid-template-columns: repeat(4, 1fr);
-    grid-template-rows: var(--tap);
+    grid-template-rows: 38px;
   }
 
   .kbd-block--fn .kbd-key {
