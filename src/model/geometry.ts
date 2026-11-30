@@ -28,13 +28,25 @@ export function clipLineToCube(a: Vec3, b: Vec3, half: number): [Vec3, Vec3] | n
  * Orders coplanar points around their centroid so they form a simple polygon (for drawing and occlusion).
  * Plane objects keep the student's point order for their name (平面 ABC stays ABC); only drawing reorders.
  */
+/**
+ * Normal of the plane through `pos` (not normalized), from the first non-collinear triple; null when every
+ * point lies on one line. Points sharing coordinates (two names at the same spot) are skipped, not treated
+ * as making the set collinear.
+ */
+export function planeNormal(pos: Vec3[]): Vec3 | null {
+  if (pos.length < 3) return null;
+  const edge = pos.map((p) => sub(p, pos[0])).find((e) => length(e) > 1e-9);
+  if (!edge) return null;
+  for (let i = 1; i < pos.length; i++) {
+    const n = cross(edge, sub(pos[i], pos[0]));
+    if (length(n) > 1e-9) return n;
+  }
+  return null;
+}
+
 export function orderPolygon(pos: Vec3[]): Vec3[] {
   if (pos.length < 4) return pos; // a triangle is simple in any order
-  let normal: Vec3 | null = null;
-  for (let i = 2; i < pos.length && !normal; i++) {
-    const n = cross(sub(pos[1], pos[0]), sub(pos[i], pos[0]));
-    if (length(n) > 1e-9) normal = n;
-  }
+  const normal = planeNormal(pos);
   if (!normal) return pos;
   const centroid = scale(pos.reduce((acc, p) => add(acc, p), [0, 0, 0] as Vec3), 1 / pos.length);
   let u = sub(pos[0], centroid);

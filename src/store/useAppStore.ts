@@ -126,6 +126,13 @@ function coordText(v: number, snap: number): string {
   return snap > 0 ? toExactText(v) : formatNumber(Math.round(v * 100) / 100);
 }
 
+/** Shallow field comparison: true when both objects hold the same keys with identical values. */
+function sameFields(a: object, b: object): boolean {
+  const ka = Object.keys(a) as (keyof typeof a)[];
+  if (ka.length !== Object.keys(b).length) return false;
+  return ka.every((k) => Object.is(a[k], b[k]));
+}
+
 const boot = loadAutosaveChecked();
 const saved = boot.saved;
 
@@ -136,7 +143,18 @@ export const useAppStore = create<AppState>((set, get) => {
     if (scene === prev) return;
     set({ scene, past: [...past, prev].slice(-HISTORY_LIMIT), future: [], ...extra });
   };
-  const mapObjects = (fn: (o: SceneObject) => SceneObject) => commit({ objects: get().scene.objects.map(fn) });
+  /** Applies `fn` to every object; an edit that changes no field (same value picked again) adds no undo step. */
+  const mapObjects = (fn: (o: SceneObject) => SceneObject) => {
+    const prev = get().scene.objects;
+    let changed = false;
+    const objects = prev.map((o) => {
+      const next = fn(o);
+      if (next === o || sameFields(next, o)) return o;
+      changed = true;
+      return next;
+    });
+    if (changed) commit({ objects });
+  };
   /** Drops the selection when the selected object no longer exists. */
   const validSelection = (scene: Scene, id: string | null) => (id && scene.objects.some((o) => o.id === id) ? id : null);
 
@@ -297,7 +315,10 @@ export const useAppStore = create<AppState>((set, get) => {
       commit(next, { selectedId: validSelection(next, get().selectedId) });
     },
 
-    clearScene: () => commit(EMPTY_SCENE, { selectedId: null }),
+    clearScene: () => {
+      if (get().scene.objects.length === 0) return;
+      commit(EMPTY_SCENE, { selectedId: null });
+    },
 
     select: (id) => set({ selectedId: id }),
 

@@ -126,6 +126,13 @@ describe('segments and removal', () => {
     expect(fail(s, '平面 ABCF')).toContain('不在同一個平面');
   });
 
+  it('builds a plane when its first two points share coordinates', () => {
+    const s = run(EMPTY_SCENE, 'P(1,1,0)', 'Q(1,1,0)', 'R(3,1,0)', 'S(1,4,0)');
+    expect(runCommand('平面 PQRS', s).ok).toBe(true);
+    const line = run(EMPTY_SCENE, 'P(0,0,0)', 'Q(0,0,0)', 'R(1,0,0)', 'S(2,0,0)');
+    expect(fail(line, '平面 PQRS')).toContain('同一直線');
+  });
+
   it('gives a hint for unknown input', () => {
     expect(fail(base, 'hello world')).toContain('看不懂');
     expect(fail(base, '   ')).toContain('請輸入內容');

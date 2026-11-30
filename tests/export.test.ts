@@ -82,6 +82,28 @@ describe('export with equations', () => {
     expect(fittedAxisRange(hidden, 5)).toBe(2);
   });
 
+  it('fits the axes around visible segments, planes and solids whose points are hidden', () => {
+    const hidePoints = (s: Scene): Scene => ({
+      objects: s.objects.map((o) => (o.kind === 'point' ? { ...o, visible: false } : o)),
+    });
+    const built = (...cmds: string[]) =>
+      cmds.reduce<Scene>((s, c) => {
+        const r = runCommand(c, s);
+        if (!r.ok) throw new Error(r.error);
+        return r.scene;
+      }, EMPTY_SCENE);
+    expect(fittedAxisRange(hidePoints(built('A(4,0,0)', 'B(0,0,0)', '線段 AB')), 6)).toBe(5);
+    expect(fittedAxisRange(hidePoints(built('A(0,0,0)', 'B(4,0,0)', 'C(0,4,0)', '平面 ABC')), 6)).toBe(5);
+    const r = createSolid(EMPTY_SCENE, 'cube', { a: 4 });
+    if (!r.ok) throw new Error(r.error);
+    const visibleSolidOnly = hidePoints(r.scene);
+    expect(fittedAxisRange(visibleSolidOnly, 6)).toBe(fittedAxisRange(r.scene, 6));
+    expect(fittedAxisRange(visibleSolidOnly, 6)).toBeGreaterThan(2);
+    // A hidden solid does not widen the range.
+    const allHidden = { objects: r.scene.objects.map((o) => ({ ...o, visible: false })) };
+    expect(fittedAxisRange(allHidden, 6)).toBe(2);
+  });
+
   it('merges a surface into one fill whose rings share one orientation (no seams, no double blending)', () => {
     const frame = buildExportFrame(equationScene(), cam, view, opts(), 60, measure);
     const polys = frame.drawing.prims.filter((p) => p.type === 'polygon');
