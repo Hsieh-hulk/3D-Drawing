@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { runCommand } from '../src/model/commands';
-import { measureOwn, type MeasureResult } from '../src/model/measure';
+import { compareTargets, measureOwn, measurePair, type Measurable, type MeasureResult } from '../src/model/measure';
 import { EMPTY_SCENE, planes, pointByName, segments, vectorByName, type Scene } from '../src/model/scene';
 
 function build(...inputs: string[]): Scene {
@@ -87,5 +87,82 @@ describe('measureOwn names', () => {
   it('names segment endpoints with primes and digits correctly', () => {
     const s = build("A1(0,0,0)", "B'(1,0,0)", "線段 A1B'");
     expect(measureOwn(s, segments(s)[0]).lines.find((l) => l.label === '方向向量')!.steps[0]).toContain("B' − A1");
+  });
+});
+
+const P = (s: Scene, n: string) => pointByName(s, n)! as Measurable;
+const V = (s: Scene, n: string) => vectorByName(s, n)! as Measurable;
+const PL = (s: Scene, i = 0) => planes(s)[i] as Measurable;
+const SG = (s: Scene, i = 0) => segments(s)[i] as Measurable;
+
+describe('measurePair: points', () => {
+  it('point to point distance', () => {
+    const s = build('P(1,2,3)', 'Q(4,6,3)');
+    expect(line(measurePair(s, P(s, 'P'), P(s, 'Q')), '距離').result).toBe('5');
+  });
+
+  it('point to plane distance with substituted working', () => {
+    const s = build('A(1,0,0)', 'B(0,1,0)', 'C(0,0,1)', '平面 ABC', 'P(1,1,1)');
+    const d = line(measurePair(s, P(s, 'P'), PL(s)), '距離');
+    expect(d.result).toBe('2√3/3');
+    expect(d.steps.join('\n')).toContain('|1 + 1 + 1 - 1|');
+    // Plane → point gives the same distance.
+    expect(line(measurePair(s, PL(s), P(s, 'P')), '距離').result).toBe('2√3/3');
+  });
+
+  it('point to line distance', () => {
+    const s = build('A(0,0,0)', 'B(1,0,0)', '直線 AB', 'P(0,1,0)', 'R(3,0,0)');
+    expect(line(measurePair(s, P(s, 'P'), SG(s)), '距離').result).toBe('1');
+    expect(line(measurePair(s, P(s, 'R'), SG(s)), '距離').result).toBe('0');
+  });
+
+  it('point on a plane is at distance 0', () => {
+    const s = build('A(1,0,0)', 'B(0,1,0)', 'C(0,0,1)', '平面 ABC', 'P(0.5,0.5,0)');
+    expect(line(measurePair(s, P(s, 'P'), PL(s)), '距離').result).toBe('0');
+  });
+});
+
+describe('measurePair: vectors', () => {
+  it('dot product, special angle and cross product', () => {
+    const s = build('u = (1,0,0)', 'v = (1,1,0)');
+    const r = measurePair(s, V(s, 'u'), V(s, 'v'));
+    expect(line(r, '內積').result).toBe('1');
+    expect(line(r, '夾角').result).toBe('45°');
+    expect(line(r, '外積').result).toBe('(0, 0, 1)');
+  });
+
+  it('non-special angle shows arccos working', () => {
+    const s = build('u = (1,2,2)', 'v = (2,0,1)');
+    const r = measurePair(s, V(s, 'u'), V(s, 'v'));
+    expect(line(r, '內積').result).toBe('4');
+    const a = line(r, '夾角');
+    expect(a.result).toBe('53.4°');
+    expect(a.steps).toContain('θ = arccos(0.5963) ≈ 53.4°');
+  });
+
+  it('opposite vectors are 180° apart', () => {
+    const s = build('u = (1,0,0)', 'w = (-1,0,0)');
+    expect(line(measurePair(s, V(s, 'u'), V(s, 'w')), '夾角').result).toBe('180°');
+  });
+
+  it('zero vector gets a notice', () => {
+    const s = build('z = (0,0,0)', 'u = (1,0,0)');
+    expect(measurePair(s, V(s, 'z'), V(s, 'u')).notice).toBe('零向量，沒有方向，無法計算夾角');
+  });
+
+  it('vector against a plane', () => {
+    const s = build('A(0,0,0)', 'B(1,0,0)', 'C(0,1,0)', '平面 ABC', 'u = (0,0,1)');
+    expect(line(measurePair(s, V(s, 'u'), PL(s)), '夾角').result).toBe('90°');
+  });
+});
+
+describe('compareTargets', () => {
+  it('offers only sensible partners', () => {
+    const s = build('A(0,0,0)', 'B(1,0,0)', 'C(0,1,0)', '平面 ABC', 'P(1,1,1)', 'u = (1,0,0)');
+    const labels = compareTargets(s, P(s, 'P')).map((t) => t.label);
+    expect(labels).toContain('平面 ABC');
+    expect(labels).toContain('點 A');
+    expect(labels).not.toContain('點 P');
+    expect(labels.some((l) => l.startsWith('向量'))).toBe(false);
   });
 });

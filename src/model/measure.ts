@@ -1,4 +1,4 @@
-import { formatDecimal, formatExact, formatVec, toFraction } from './exactForm';
+import { formatDecimal, formatDegrees, formatExact, formatVec, specialAngleFromCos, toFraction } from './exactForm';
 import {
   findPoint,
   segmentEndpoints,
@@ -12,6 +12,7 @@ import {
   type SegmentObj,
   type VectorObj,
   coordsValue,
+  objectName,
 } from './scene';
 import type { Vec3 } from './types';
 import { cross, dot, length, sub } from './vec3';
@@ -196,4 +197,187 @@ export function measureOwn(scene: Scene, o: Measurable): MeasureResult {
       return info.coplanar ? { lines: [lines[1], lines[0]] } : { lines: [lines[1], lines[0]], notice: NOTICE.notCoplanar(t) };
     }
   }
+}
+
+// ---------- comparisons ----------
+
+export interface MeasureTarget {
+  id: string;
+  label: string;
+}
+
+const PARTNERS: Record<Measurable['kind'], Measurable['kind'][]> = {
+  point: ['point', 'segment', 'plane'],
+  vector: ['vector', 'segment', 'plane'],
+  segment: ['segment', 'plane'],
+  plane: ['plane', 'point'],
+};
+
+/** Objects `o` can be compared with, in list order, without `o` itself. */
+export function compareTargets(scene: Scene, o: Measurable): MeasureTarget[] {
+  const kinds = PARTNERS[o.kind];
+  return scene.objects
+    .filter((x): x is Measurable => x.id !== o.id && isMeasurable(x) && kinds.includes(x.kind))
+    .map((x) => ({ id: x.id, label: objectName(scene, x) }));
+}
+
+interface LineGeo {
+  p: Vec3;
+  u: Vec3;
+  /** First endpoint's name, e.g. "A". */
+  a: string;
+  /** Direction name for working, e.g. "AB→". */
+  dir: string;
+}
+
+type Geo<T> = { ok: true; value: T } | { ok: false; notice: string };
+
+function lineGeo(scene: Scene, sg: SegmentObj): Geo<LineGeo> {
+  const e = segmentEndpoints(scene, sg);
+  if (!e) return { ok: false, notice: NOTICE.missing };
+  const u = sub(e.end, e.start);
+  if (length(u) <= epsFor(e.start, e.end)) return { ok: false, notice: NOTICE.zeroSegment };
+  return { ok: true, value: { p: e.start, u, a: findPoint(scene, sg.a)?.name ?? '?', dir: `${segmentLabel(scene, sg)}→` } };
+}
+
+function planeGeo(scene: Scene, pl: PlaneObj): Geo<PlaneInfo> {
+  const info = planeInfo(scene, pl);
+  if (!info) return { ok: false, notice: pl.pointIds.some((id) => !findPoint(scene, id)) ? NOTICE.missing : NOTICE.collinear };
+  return { ok: true, value: info };
+}
+
+function vectorGeo(scene: Scene, v: VectorObj): Geo<{ u: Vec3; name: string }> {
+  const u = vectorComponents(scene, v);
+  if (!u) return { ok: false, notice: NOTICE.missing };
+  if (length(u) <= epsFor(u)) return { ok: false, notice: NOTICE.zeroVector };
+  return { ok: true, value: { u, name: vectorLabel(scene, v) } };
+}
+
+/** A tiny result (rounding noise) reads as 0, never "-0" or 1e-17. */
+const clean = (x: number, eps = 1e-12) => (Math.abs(x) <= eps ? 0 : x);
+const cleanVec = (v: Vec3): Vec3 => [clean(v[0]), clean(v[1]), clean(v[2])];
+
+/**
+ * Angle between directions a and b.
+ * - 'vector': cos θ = a·b / (|a||b|), 0°–180°
+ * - 'line':   cos θ = |a·b| / (|a||b|), 0°–90°
+ * - 'sin':    sin θ = |a·n| / (|a||n|), a line (or vector) against a plane with normal n
+ */
+function angleLine(a: Vec3, b: Vec3, mode: 'vector' | 'line' | 'sin', names: [string, string]): MeasureLine {
+  const la = length(a);
+  const lb = length(b);
+  const raw = dot(a, b);
+  const num = mode === 'vector' ? raw : Math.abs(raw);
+  const c = Math.max(-1, Math.min(1, num / (la * lb)));
+  const fn = mode === 'sin' ? 'sin' : 'cos';
+  const top = mode === 'vector' ? `${names[0]}·${names[1]}` : `|${names[0]}·${names[1]}|`;
+  const steps = [`${fn} θ = ${top} / (|${names[0]}||${names[1]}|)`, `= ${formatExact(clean(num))} / (${formatExact(la)} · ${formatExact(lb)})`];
+  // sin θ = c is looked up as cos(90° − θ) = c.
+  const viaCos = specialAngleFromCos(c);
+  const special = viaCos === null ? null : mode === 'sin' ? 90 - viaCos : viaCos;
+  let result: string;
+  if (special !== null) {
+    result = `${special}°`;
+    steps.push(`${fn} θ = ${formatExact(c)}，θ = ${result}`);
+  } else {
+    const deg = ((mode === 'sin' ? Math.asin(c) : Math.acos(c)) * 180) / Math.PI;
+    result = formatDegrees(deg);
+    steps.push(`θ = arc${fn}(${formatDecimal(c)}) ≈ ${result}`);
+  }
+  return { label: '夾角', result, steps };
+}
+
+function dotLine(a: Vec3, b: Vec3, names: [string, string]): MeasureLine {
+  const terms = a.map((x, i) => `${formatExact(x)}·${b[i] < 0 ? `(${formatExact(b[i])})` : formatExact(b[i])}`);
+  const result = formatExact(clean(dot(a, b)));
+  return { label: '內積', result, steps: [`${names[0]}·${names[1]} = ${terms.join(' + ')}`, `= ${result}`] };
+}
+
+function crossLine(a: Vec3, b: Vec3, names: [string, string]): MeasureLine {
+  const c = cleanVec(cross(a, b));
+  const det = (i: number, j: number) => `${formatExact(a[i])}·${formatExact(b[j])} − ${formatExact(a[j])}·${formatExact(b[i])}`;
+  return {
+    label: '外積',
+    result: formatVec(c),
+    steps: [`${names[0]} × ${names[1]} = (${det(1, 2)}, ${det(2, 0)}, ${det(0, 1)})`, `= ${formatVec(c)}`],
+  };
+}
+
+function distanceLine(steps: string[], value: number): MeasureLine {
+  const result = formatExact(value);
+  return { label: '距離', result, steps: [...steps, `= ${result}`] };
+}
+
+function pointPlaneDistance(p: Vec3, pl: PlaneInfo): MeasureLine {
+  const terms: string[] = [];
+  pl.n.forEach((k, i) => {
+    if (k === 0) return;
+    const t = k * p[i];
+    terms.push(terms.length === 0 ? formatExact(t) : `${t < 0 ? '-' : '+'} ${formatExact(Math.abs(t))}`);
+  });
+  if (pl.d !== 0) terms.push(`${pl.d > 0 ? '-' : '+'} ${formatExact(Math.abs(pl.d))}`);
+  const den = length(pl.n);
+  const num = clean(Math.abs(dot(pl.n, p) - pl.d), epsFor(p, pl.base) * den);
+  return distanceLine(
+    [
+      `d = |ax₀ + by₀ + cz₀ − d| / √(a² + b² + c²)`,
+      `= |${terms.join(' ') || '0'}| / √(${pl.n.map(sq).join(' + ')})`,
+      `= ${formatExact(num)} / ${formatExact(den)}`,
+    ],
+    num / den,
+  );
+}
+
+function pointLineDistance(p: Vec3, pName: string, l: LineGeo): MeasureLine {
+  const ap = sub(p, l.p);
+  const c = cleanVec(cross(ap, l.u));
+  const v = `${l.a}${pName}→`;
+  const value = clean(length(c) / length(l.u), epsFor(p, l.p));
+  return distanceLine(
+    [`d = |${v} × ${l.dir}| / |${l.dir}|`, `${v} = ${formatVec(ap)}，${v} × ${l.dir} = ${formatVec(c)}`, `= ${formatExact(length(c))} / ${formatExact(length(l.u))}`],
+    value,
+  );
+}
+
+export function measurePair(scene: Scene, a: Measurable, b: Measurable): MeasureResult {
+  const fail = (g: { ok: false; notice: string }): MeasureResult => ({ lines: [], notice: g.notice });
+
+  if (a.kind === 'plane' && b.kind === 'point') return measurePair(scene, b, a);
+
+  if (a.kind === 'point') {
+    const p = coordsValue(a.coords);
+    if (b.kind === 'point') return { lines: [{ ...lengthLine(`|${a.name}${b.name}|`, sub(coordsValue(b.coords), p)), label: '距離' }] };
+    if (b.kind === 'segment') {
+      const g = lineGeo(scene, b);
+      return g.ok ? { lines: [pointLineDistance(p, a.name, g.value)] } : fail(g);
+    }
+    if (b.kind === 'plane') {
+      const g = planeGeo(scene, b);
+      return g.ok ? { lines: [pointPlaneDistance(p, g.value)] } : fail(g);
+    }
+  }
+
+  if (a.kind === 'vector') {
+    const ga = vectorGeo(scene, a);
+    if (!ga.ok) return fail(ga);
+    const { u, name } = ga.value;
+    if (b.kind === 'vector') {
+      const gb = vectorGeo(scene, b);
+      if (!gb.ok) return fail(gb);
+      const names: [string, string] = [name, gb.value.name];
+      return { lines: [dotLine(u, gb.value.u, names), angleLine(u, gb.value.u, 'vector', names), crossLine(u, gb.value.u, names)] };
+    }
+    if (b.kind === 'segment') {
+      const gb = lineGeo(scene, b);
+      if (!gb.ok) return fail(gb);
+      const names: [string, string] = [name, gb.value.dir];
+      return { lines: [dotLine(u, gb.value.u, names), angleLine(u, gb.value.u, 'vector', names), crossLine(u, gb.value.u, names)] };
+    }
+    if (b.kind === 'plane') {
+      const gb = planeGeo(scene, b);
+      return gb.ok ? { lines: [angleLine(u, gb.value.n, 'sin', [name, 'n'])] } : fail(gb);
+    }
+  }
+
+  return { lines: [] };
 }
