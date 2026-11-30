@@ -1971,3 +1971,14 @@ summary:focus-visible,
     scroll-behavior: auto !important;
   }
 }
+
+/* Objects nested under a solid in the object list */
+.obj-row--nested,
+.obj-group-toggle {
+  margin-left: 14px;
+}
+
+.icon-btn--locked {
+  cursor: help;
+  opacity: 0.6;
+}

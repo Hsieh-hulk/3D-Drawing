@@ -8,10 +8,12 @@ import {
   POINT_COLOR,
   POINT_NAME_RE,
   findPoint,
+  isSolidVertex,
   newId,
   nextPointName,
   pointByName,
   removeObject,
+  ungroupSolid,
   type Coords,
   type Scene,
   type SceneObject,
@@ -91,7 +93,10 @@ interface AppState {
   /** Replaces an equation's text (validated first). */
   updateEquationSource: (id: string, src: string) => ActionResult;
   setEquationExtend: (id: string, extend3d: boolean) => void;
+  /** Deletes an object; a solid's vertices are locked (refused) — use ungroupSolid first. */
   removeObject: (id: string) => void;
+  /** Turns a solid into plain points, segments and planes (one undo step). */
+  ungroupSolid: (id: string) => void;
   clearScene: () => void;
   select: (id: string | null) => void;
 
@@ -311,7 +316,14 @@ export const useAppStore = create<AppState>((set, get) => {
       mapObjects((o) => (o.id === id && o.kind === 'equation' ? { ...o, extend3d } : o)),
 
     removeObject: (id) => {
-      const next = removeObject(get().scene, id);
+      const { scene } = get();
+      if (isSolidVertex(scene, id)) return;
+      const next = removeObject(scene, id);
+      commit(next, { selectedId: validSelection(next, get().selectedId) });
+    },
+
+    ungroupSolid: (id) => {
+      const next = ungroupSolid(get().scene, id);
       commit(next, { selectedId: validSelection(next, get().selectedId) });
     },
 

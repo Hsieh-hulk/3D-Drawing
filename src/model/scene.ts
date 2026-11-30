@@ -280,10 +280,73 @@ export function dependentsOf(scene: Scene, pointId: string): SceneObject[] {
   });
 }
 
+export interface SolidGroup {
+  solid: SolidObj;
+  /** The solid's own vertices, in `vertexIds` order (only those this solid owns). */
+  vertices: PointObj[];
+  /** Planes, segments and vectors built only from this solid's vertices. */
+  derived: SceneObject[];
+}
+
+/** Ids of the points a plane / segment / vector is built on (empty for other kinds). */
+function referencedPointIds(o: SceneObject): string[] {
+  if (o.kind === 'plane') return o.pointIds;
+  if (o.kind === 'segment') return [o.a, o.b];
+  if (o.kind === 'vector') {
+    if (o.def.type === 'points') return [o.def.from, o.def.to];
+    return o.def.origin ? [o.def.origin] : [];
+  }
+  return [];
+}
+
+/**
+ * Parent/child view of the scene, derived from references (nothing is stored):
+ * - a point belongs to the first solid listing it as a vertex;
+ * - a plane / segment / vector belongs to a solid when every point it uses is a vertex of that solid.
+ * Everything else stays top-level.
+ */
+export function groupBySolid(scene: Scene): { groups: SolidGroup[]; grouped: Set<string> } {
+  const groups: SolidGroup[] = solids(scene).map((solid) => ({ solid, vertices: [], derived: [] }));
+  const grouped = new Set<string>();
+  const ownerOfPoint = new Map<string, SolidGroup>();
+  for (const g of groups) {
+    for (const vid of g.solid.vertexIds) if (!ownerOfPoint.has(vid)) ownerOfPoint.set(vid, g);
+  }
+  for (const o of scene.objects) {
+    if (o.kind === 'point') {
+      const g = ownerOfPoint.get(o.id);
+      if (g) {
+        g.vertices.push(o);
+        grouped.add(o.id);
+      }
+      continue;
+    }
+    const refs = referencedPointIds(o);
+    if (refs.length === 0 || o.kind === 'solid') continue;
+    const g = groups.find((cand) => refs.every((id) => cand.solid.vertexIds.includes(id)));
+    if (g) {
+      g.derived.push(o);
+      grouped.add(o.id);
+    }
+  }
+  // Keep vertices in the solid's own order (A, B, C…), not scene order.
+  for (const g of groups) {
+    const idx = new Map(g.solid.vertexIds.map((id, i) => [id, i]));
+    g.vertices.sort((a, b) => (idx.get(a.id) ?? 0) - (idx.get(b.id) ?? 0));
+  }
+  return { groups, grouped };
+}
+
+/** True when the point is a vertex of some solid (locked: it cannot be deleted on its own). */
+export function isSolidVertex(scene: Scene, pointId: string): boolean {
+  return solids(scene).some((s) => s.vertexIds.includes(pointId));
+}
+
 /**
  * Removes an object.
  * - Removing a point also removes everything built on it.
- * - Removing a solid also removes its vertices, except vertices still used by something else.
+ * - Removing a solid also removes the objects built only on its vertices, and its vertices
+ *   unless something outside the solid still uses them.
  */
 export function removeObject(scene: Scene, id: string): Scene {
   const target = scene.objects.find((o) => o.id === id);
@@ -291,12 +354,44 @@ export function removeObject(scene: Scene, id: string): Scene {
   const doomed = new Set([id]);
   if (target.kind === 'point') dependentsOf(scene, id).forEach((o) => doomed.add(o.id));
   if (target.kind === 'solid') {
+    const group = groupBySolid(scene).groups.find((g) => g.solid.id === id);
+    group?.derived.forEach((o) => doomed.add(o.id));
     for (const vid of target.vertexIds) {
-      const usedElsewhere = dependentsOf(scene, vid).some((o) => o.id !== id);
+      const usedElsewhere = dependentsOf(scene, vid).some((o) => !doomed.has(o.id));
       if (!usedElsewhere) doomed.add(vid);
     }
   }
   return { objects: scene.objects.filter((o) => !doomed.has(o.id)) };
+}
+
+/**
+ * Turns a solid into ordinary objects: its vertices stay, the edges it drew become segments and its
+ * coloured faces become planes, so the picture does not change but every point can be deleted alone.
+ */
+export function ungroupSolid(scene: Scene, id: string): Scene {
+  const solid = scene.objects.find((o): o is SolidObj => o.id === id && o.kind === 'solid');
+  if (!solid) return scene;
+  const existing = new Set(
+    segments(scene).map((sg) => (sg.a < sg.b ? `${sg.a}|${sg.b}` : `${sg.b}|${sg.a}`)),
+  );
+  const added: SceneObject[] = [];
+  for (const [i, j] of solidEdges(solid)) {
+    const a = solid.vertexIds[i];
+    const b = solid.vertexIds[j];
+    const key = a < b ? `${a}|${b}` : `${b}|${a}`;
+    if (existing.has(key)) continue;
+    existing.add(key);
+    added.push({ id: newId('s'), kind: 'segment', color: solid.color, visible: solid.visible, a, b, infinite: false });
+  }
+  solid.faces.forEach((face, i) => {
+    const color = solid.faceColors?.[i];
+    if (!color) return;
+    added.push({ id: newId('pl'), kind: 'plane', color, visible: solid.visible, pointIds: face.map((k) => solid.vertexIds[k]) });
+  });
+  const idx = scene.objects.indexOf(solid);
+  const objects = scene.objects.slice();
+  objects.splice(idx, 1, ...added);
+  return { objects };
 }
 
 const LETTERS = 'ABCDEFGHIJKLMNOPQRSTUVWXYZ';

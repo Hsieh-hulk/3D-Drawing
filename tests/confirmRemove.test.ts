@@ -34,6 +34,6 @@ describe('confirmRemove (QA-03)', () => {
     const r = createSolid(EMPTY_SCENE, 'pyramid', { a: 2, h: 3 });
     if (!r.ok) throw new Error(r.error);
     const solid = r.scene.objects.find((o) => o.kind === 'solid')!;
-    expect(removeConfirmMessage(r.scene, solid)).toContain('及其頂點');
+    expect(removeConfirmMessage(r.scene, solid)).toContain('一併刪除其頂點');
   });
 });
