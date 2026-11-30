@@ -189,9 +189,19 @@ body {
   padding: 12px max(12px, env(safe-area-inset-right)) 12px max(12px, env(safe-area-inset-left));
 }
 
+/* Drawing column: the drawing on top, the on-screen keyboard (when open) underneath it. */
+.stage-col {
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+
 .stage {
   flex: 1;
   min-width: 0;
+  min-height: 0;
   position: relative;
   /* Floating tools stay inside the drawing area instead of spilling over the panel on short screens. */
   overflow: hidden;
@@ -357,10 +367,16 @@ body {
   flex: 1;
 }
 
-/* ---------- Bottom keyboard (Desmos-style dock) ---------- */
+/* ---------- On-screen keyboard (Desmos-style dock under the drawing) ---------- */
 .kbd-dock {
-  position: relative; /* anchors the floating toggle */
   flex-shrink: 0;
+  /* The key layout follows the dock's own width (drawing column), not the window's. */
+  container-type: inline-size;
+  container-name: kbd;
+}
+
+.kbd-dock:empty {
+  display: none; /* keyboard closed: no gap under the drawing */
 }
 
 /* Keyboard toggle sits in the input row, next to 新增 (it used to float over the panel and hid list items). */
@@ -397,28 +413,30 @@ body {
 }
 
 .kbd-panel {
-  margin: 0 max(12px, env(safe-area-inset-right)) 12px max(12px, env(safe-area-inset-left));
-  padding: 10px 12px max(10px, env(safe-area-inset-bottom));
+  padding: 12px 14px max(12px, env(safe-area-inset-bottom));
   border-radius: var(--radius-lg);
   background: var(--key-tray);
   box-shadow: var(--shadow);
 }
 
 .keypad {
+  --key-h: 46px;
+  --key-gap: 6px;
   display: flex;
   justify-content: center;
-  gap: 24px;
-  max-width: 920px;
+  gap: var(--key-gap) 18px;
+  max-width: 1080px;
   margin: 0 auto;
 }
 
 .kbd-block {
   display: grid;
-  grid-template-rows: repeat(4, var(--tap));
-  gap: 4px;
+  grid-template-rows: repeat(4, var(--key-h));
+  gap: var(--key-gap);
   min-width: 0;
 }
 
+.kbd-block--func,
 .kbd-block--symbols {
   flex: 4 1 0;
   grid-template-columns: repeat(4, 1fr);
@@ -434,16 +452,25 @@ body {
   grid-template-columns: repeat(2, 1fr);
 }
 
+/*
+ * Key typography: digits and operators in the UI sans-serif (tabular figures), variables and constants
+ * in italic math serif, function names upright and smaller; each kind has its own tint so blocks read apart.
+ */
 .kbd-key {
   min-width: 0;
-  padding: 0;
+  padding: 0 2px;
   border: 0;
   border-radius: 12px;
   background: var(--surface);
   color: var(--text);
-  font-family: 'Times New Roman', 'Cambria Math', serif;
-  font-size: 19px;
-  box-shadow: 0 1px 0 rgba(23, 34, 43, 0.18);
+  font-family: inherit;
+  font-size: 22px;
+  font-weight: 500;
+  line-height: 1;
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+  overflow: hidden;
+  box-shadow: 0 1px 0 rgba(23, 34, 43, 0.16);
   cursor: pointer;
   touch-action: manipulation;
   transition: background-color 0.1s ease, transform 0.1s ease;
@@ -463,26 +490,81 @@ body {
   outline-offset: -3px;
 }
 
-.kbd-key.key-fn {
-  background: var(--surface-2);
-  font-family: inherit;
-  font-size: 15px;
+.kbd-key.key-var {
+  font-family: 'Cambria Math', 'STIX Two Math', 'Times New Roman', serif;
+  font-size: 24px;
+  font-style: italic;
+  font-weight: 400;
 }
 
-.kbd-key.key-fn:hover {
+.kbd-key.key-op {
+  background: var(--surface-2);
+}
+
+.kbd-key.key-op:hover,
+.kbd-key.key-ctrl:hover {
   background: var(--pressed);
+}
+
+.kbd-key.key-func {
+  background: var(--accent-soft);
+  color: var(--accent-hover);
+  font-size: 16px;
+  font-weight: 600;
+  letter-spacing: 0.01em;
+}
+
+.kbd-key.key-func:hover {
+  background: color-mix(in srgb, var(--accent-soft), var(--accent) 12%);
+}
+
+.kbd-key.key-ctrl {
+  background: var(--surface-2);
+  font-size: 16px;
+  font-weight: 600;
 }
 
 .kbd-key.key-enter {
   background: var(--accent);
   color: #fff;
-  font-family: inherit;
-  font-size: 22px;
+  font-size: 24px;
   box-shadow: none;
 }
 
 .kbd-key.key-enter:hover {
   background: var(--accent-hover);
+}
+
+/*
+ * Narrow dock (tablet landscape drawing column, phones): the function block becomes one scrolling strip on top,
+ * so the symbol and digit keys keep a tappable width.
+ */
+@container kbd (max-width: 719px) {
+  .keypad {
+    flex-wrap: wrap;
+    column-gap: 10px;
+  }
+
+  .kbd-block--func {
+    order: -2;
+    flex: 1 1 100%;
+    grid-template-columns: none;
+    grid-template-rows: var(--key-h);
+    grid-auto-flow: column;
+    grid-auto-columns: minmax(60px, 1fr);
+    overflow-x: auto;
+    overscroll-behavior-x: contain;
+    scroll-snap-type: x proximity;
+    scrollbar-width: none;
+  }
+
+  .kbd-block--func::-webkit-scrollbar {
+    display: none;
+  }
+
+  .kbd-block--func .kbd-key {
+    scroll-snap-align: start;
+  }
 }
 
 .kbd-key.key-span2 {
@@ -501,8 +583,8 @@ body {
   grid-row: span 2;
 }
 
-.workspace.is-panel-closed ~ .kbd-dock,
-.workspace:has(.panel.is-collapsed) ~ .kbd-dock {
+.workspace.is-panel-closed .kbd-dock,
+.workspace:has(.panel.is-collapsed) .kbd-dock {
   display: none; /* input panel closed or sheet collapsed: no field to type into, so no keyboard */
 }
 
@@ -1552,8 +1634,13 @@ summary:focus-visible,
     margin: max(8px, env(safe-area-inset-top)) max(10px, env(safe-area-inset-right)) 0 max(10px, env(safe-area-inset-left));
   }
 
-  .kbd-panel {
-    margin: 0 max(10px, env(safe-area-inset-right)) 10px max(10px, env(safe-area-inset-left));
+  /* Stacked: drawing, then the sheet, then the keyboard across the full width (as before the column wrapper). */
+  .stage-col {
+    display: contents;
+  }
+
+  .kbd-dock {
+    order: 1;
   }
 
   .panel {
@@ -1663,12 +1750,17 @@ summary:focus-visible,
     max-height: 28dvh;
   }
 
-  .keypad {
-    gap: 8px;
+  .kbd-key {
+    font-size: 19px;
   }
 
-  .kbd-key {
-    font-size: 17px;
+  .kbd-key.key-var {
+    font-size: 21px;
+  }
+
+  .kbd-key.key-func,
+  .kbd-key.key-ctrl {
+    font-size: 15px;
   }
 
   .btn {
@@ -1730,24 +1822,21 @@ summary:focus-visible,
 @media (max-width: 480px) {
   /* Shorter keys (38px rows, 4px gaps) give the drawing ~40px back when the keypad is open. */
   .kbd-panel {
-    padding-top: 8px;
-    padding-bottom: max(8px, env(safe-area-inset-bottom));
+    padding: 8px 8px max(8px, env(safe-area-inset-bottom));
   }
 
   .keypad {
+    --key-h: 38px;
+    --key-gap: 4px;
     flex-wrap: wrap;
     gap: 4px;
-  }
-
-  .kbd-block {
-    grid-template-rows: repeat(4, 38px);
   }
 
   .kbd-block--fn {
     order: -1;
     flex: 1 1 100%;
     grid-template-columns: repeat(4, 1fr);
-    grid-template-rows: 38px;
+    grid-template-rows: var(--key-h);
   }
 
   .kbd-block--fn .kbd-key {
@@ -1839,6 +1928,7 @@ summary:focus-visible,
   }
 
   .workspace,
+  .stage-col,
   .stage {
     display: block;
     height: 95vh;

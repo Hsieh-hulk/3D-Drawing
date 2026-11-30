@@ -62,24 +62,27 @@ export function App() {
     <div className="app">
       <Toolbar />
       <div className={`workspace${panelOpen ? '' : ' is-panel-closed'}`}>
-        <main className="stage">
-          <Viewport />
-          <button
-            type="button"
-            className="vt-btn panel-toggle"
-            aria-expanded={panelOpen}
-            aria-label={panelOpen ? '收合輸入區' : '展開輸入區'}
-            title={panelOpen ? '收合輸入區' : '展開輸入區'}
-            onClick={togglePanel}
-          >
-            <DoubleChevronIcon left={panelOpen} />
-          </button>
-          <ViewTools />
-        </main>
+        {/* Drawing column: the keyboard sits under the drawing only, so the object panel keeps its full height. */}
+        <div className="stage-col">
+          <main className="stage">
+            <Viewport />
+            <button
+              type="button"
+              className="vt-btn panel-toggle"
+              aria-expanded={panelOpen}
+              aria-label={panelOpen ? '收合輸入區' : '展開輸入區'}
+              title={panelOpen ? '收合輸入區' : '展開輸入區'}
+              onClick={togglePanel}
+            >
+              <DoubleChevronIcon left={panelOpen} />
+            </button>
+            <ViewTools />
+          </main>
+          {/* Keyboard dock: QuickInput portals the on-screen keyboard here. */}
+          <div className="kbd-dock" id="kbd-dock" />
+        </div>
         <ObjectPanel />
       </div>
-      {/* Bottom dock: QuickInput portals its keyboard toggle and keyboard here. */}
-      <div className="kbd-dock" id="kbd-dock" />
     </div>
   );
 }
