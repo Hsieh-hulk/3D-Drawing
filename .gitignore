@@ -9,3 +9,6 @@ graphify-out
 
 # Local QA simulation output (reports, scripts, screenshots)
 qa-sim-output/
+
+# Brainstorm companion mockups
+.superpowers/

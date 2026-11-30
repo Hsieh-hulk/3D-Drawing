@@ -26,6 +26,7 @@ import {
 } from '../model/scene';
 import { useAppStore, type ActionResult } from '../store/useAppStore';
 import { canRemove, confirmRemove } from './confirmRemove';
+import { MeasureCard } from './MeasureCard';
 import { ExpandIcon, EyeIcon, EyeOffIcon, GuidesIcon, LockIcon, TrashIcon, UngroupIcon } from './icons';
 
 /** True for rows drawn under a solid (indented). */
@@ -194,7 +195,7 @@ function Row({ obj, children }: { obj: SceneObject; children: ReactNode }) {
       onClick={(e) => {
         // Editing a field selects the row but never toggles it off.
         // The colour dot of rows with colour settings opens them the same way.
-        const fromControl = (e.target as HTMLElement).closest('input, select, button, .swatch--editable');
+        const fromControl = (e.target as HTMLElement).closest('input, select, button, .swatch--editable, .measure-card');
         select(fromControl ? obj.id : selected ? null : obj.id);
       }}
       onKeyDown={(e) => {
@@ -209,6 +210,7 @@ function Row({ obj, children }: { obj: SceneObject; children: ReactNode }) {
 }
 
 function PointRow({ p }: { p: PointObj }) {
+  const selected = useAppStore((s) => s.selectedId === p.id);
   const updatePointCoord = useAppStore((s) => s.updatePointCoord);
   const renamePoint = useAppStore((s) => s.renamePoint);
   // Name and coordinate errors are kept apart so one never hides the other.
@@ -248,6 +250,7 @@ function PointRow({ p }: { p: PointObj }) {
           {msg}
         </p>
       ))}
+      {selected && <MeasureCard obj={p} />}
     </Row>
   );
 }
@@ -299,6 +302,7 @@ function PlaneRow({ pl }: { pl: PlaneObj }) {
         <span className="obj-label">平面 {label}</span>
         <RowActions obj={pl} />
       </div>
+      {selected && <MeasureCard obj={pl} />}
       {selected && <ColorPicker value={pl.color} label={`平面 ${label} 的顏色`} onChange={(c) => c && updateObject(pl.id, { color: c })} />}
     </Row>
   );
@@ -385,6 +389,7 @@ function SolidRow({ s }: { s: SolidObj }) {
 
 function VectorRow({ v }: { v: VectorObj }) {
   const scene = useAppStore((s) => s.scene);
+  const selected = useAppStore((s) => s.selectedId === v.id);
   const comps = vectorComponents(scene, v);
   return (
     <Row obj={v}>
@@ -401,12 +406,14 @@ function VectorRow({ v }: { v: VectorObj }) {
         </span>
         <RowActions obj={v} />
       </div>
+      {selected && <MeasureCard obj={v} />}
     </Row>
   );
 }
 
 function SegmentRow({ s }: { s: SegmentObj }) {
   const scene = useAppStore((st) => st.scene);
+  const selected = useAppStore((st) => st.selectedId === s.id);
   const setSegmentInfinite = useAppStore((st) => st.setSegmentInfinite);
   return (
     <Row obj={s}>
@@ -427,6 +434,7 @@ function SegmentRow({ s }: { s: SegmentObj }) {
         </button>
         <RowActions obj={s} />
       </div>
+      {selected && <MeasureCard obj={s} />}
     </Row>
   );
 }

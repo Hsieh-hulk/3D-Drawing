@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState } from 'react';
 import { useAppStore } from '../store/useAppStore';
+import { isTouchPrimary } from '../ui/device';
 import { SceneController } from './SceneController';
 import { viewportRegistry } from './viewportRegistry';
 
@@ -121,7 +122,9 @@ export function Viewport() {
         ? '依序點選平面的頂點，再點第一個點或按「完成」・Esc 取消'
         : placeMode
           ? '點空白處新增點・拖曳點移動・拖曳 x/y/z 手把沿軸移動'
-          : '拖曳旋轉・雙指或滾輪縮放・拖曳點可移動・選取點後拖 x/y/z 手把';
+          : isTouchPrimary()
+            ? '拖曳旋轉・雙指縮放・拖曳點可移動・選取點後拖 x/y/z 手把'
+            : '拖曳旋轉・滾輪縮放・拖曳點可移動・選取點後拖 x/y/z 手把';
 
   useEffect(() => {
     if (viewRequestId > 0) controllerRef.current?.goToPreset(useAppStore.getState().view.preset);

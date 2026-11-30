@@ -210,19 +210,82 @@ function labelBox(measure: Painter['measure'], l: LabelPrim, at: Pt2, fs: number
   return { minX: lay.left, maxX: lay.left + lay.totalWidth, minY: lay.y - lay.height / 2, maxY: lay.y + lay.height / 2 };
 }
 
+/** Clear space kept between a tick number and a point or its label, in px. */
+const TICK_CLEARANCE_PX = 4;
+
+const growBox = (b: Box, m: number): Box => ({ minX: b.minX - m, minY: b.minY - m, maxX: b.maxX + m, maxY: b.maxY + m });
+
+/** True when segment ab crosses (or lies inside) box b. Liang–Barsky clipping. */
+function segmentHitsBox(a: Pt2, c: Pt2, b: Box): boolean {
+  const dx = c[0] - a[0];
+  const dy = c[1] - a[1];
+  let t0 = 0;
+  let t1 = 1;
+  const edges: [number, number][] = [
+    [-dx, a[0] - b.minX],
+    [dx, b.maxX - a[0]],
+    [-dy, a[1] - b.minY],
+    [dy, b.maxY - a[1]],
+  ];
+  for (const [p, q] of edges) {
+    if (p === 0) {
+      if (q < 0) return false;
+      continue;
+    }
+    const r = q / p;
+    if (p < 0) t0 = Math.max(t0, r);
+    else t1 = Math.min(t1, r);
+    if (t0 > t1) return false;
+  }
+  return true;
+}
+
+/** Convex hull (Andrew's monotone chain), counter-clockwise in a y-down frame; fewer than 3 points → []. */
+function convexHull(pts: Pt2[]): Pt2[] {
+  const p = [...pts].sort((a, b) => a[0] - b[0] || a[1] - b[1]);
+  if (p.length < 3) return [];
+  const cross = (o: Pt2, a: Pt2, b: Pt2) => (a[0] - o[0]) * (b[1] - o[1]) - (a[1] - o[1]) * (b[0] - o[0]);
+  const lower: Pt2[] = [];
+  for (const q of p) {
+    while (lower.length >= 2 && cross(lower[lower.length - 2], lower[lower.length - 1], q) <= 0) lower.pop();
+    lower.push(q);
+  }
+  const upper: Pt2[] = [];
+  for (let i = p.length - 1; i >= 0; i--) {
+    const q = p[i];
+    while (upper.length >= 2 && cross(upper[upper.length - 2], upper[upper.length - 1], q) <= 0) upper.pop();
+    upper.push(q);
+  }
+  const hull = [...lower.slice(0, -1), ...upper.slice(0, -1)];
+  return hull.length >= 3 ? hull : [];
+}
+
+/** Strictly inside a convex polygon given by `convexHull` (points on its edge are outside). */
+function insideHull(hull: Pt2[], q: Pt2): boolean {
+  if (hull.length < 3) return false;
+  for (let i = 0; i < hull.length; i++) {
+    const a = hull[i];
+    const b = hull[(i + 1) % hull.length];
+    if ((b[0] - a[0]) * (q[1] - a[1]) - (b[1] - a[1]) * (q[0] - a[0]) <= 1e-9) return false;
+  }
+  return true;
+}
+
 /**
- * Light label layout so dense figures stay readable: point labels try a few positions around their point
- * to avoid each other, and axis tick numbers (or "O") that would sit under a point or its label are
- * dropped, e.g. B(2, 0, 0) on the x-axis tick "2" or a vertex at the origin.
+ * Light label layout so dense figures stay readable:
+ * - point labels try a few positions around their point, avoiding other labels, other points and the axes
+ *   (when every position collides, the one with the fewest collisions wins);
+ * - axis tick numbers (or "O") are dropped when they would sit under or right next to a point or its label,
+ *   e.g. B(2, 0, 0) on the x-axis tick "2" or a vertex at the origin;
+ * - tick numbers inside a solid (the hull of its edges) are dropped so they never read as part of it.
  */
-function placeLabels(measure: Painter['measure'], drawing: Drawing, px: (q: Pt2) => Pt2, fs: number): { l: LabelPrim; at: Pt2 }[] {
+export function placeLabels(measure: Painter['measure'], drawing: Drawing, px: (q: Pt2) => Pt2, fs: number): { l: LabelPrim; at: Pt2 }[] {
   const labels = drawing.prims.filter((q): q is LabelPrim => q.type === 'label');
-  const dots: Box[] = drawing.prims
-    .filter((q): q is PointPrim => q.type === 'point')
-    .map((q) => {
-      const [x, y] = px(q.p);
-      return { minX: x - 5, maxX: x + 5, minY: y - 5, maxY: y + 5 };
-    });
+  const pointPx = drawing.prims.filter((q): q is PointPrim => q.type === 'point').map((q) => px(q.p));
+  const dots: Box[] = pointPx.map(([x, y]) => ({ minX: x - 5, maxX: x + 5, minY: y - 5, maxY: y + 5 }));
+  const axes = drawing.prims
+    .filter((q): q is LinePrim => q.type === 'line' && q.role === 'axis' && !q.hidden)
+    .map((q) => [px(q.a), px(q.b)] as const);
   const placed: Box[] = [];
   const out: { l: LabelPrim; at: Pt2 }[] = [];
   // Point and vector labels first: they carry the figure's meaning.
@@ -236,22 +299,42 @@ function placeLabels(measure: Painter['measure'], drawing: Drawing, px: (q: Pt2)
         : [l];
     const own = dots.filter((d) => Math.abs((d.minX + d.maxX) / 2 - at[0]) < 1 && Math.abs((d.minY + d.maxY) / 2 - at[1]) < 1);
     const others = dots.filter((d) => !own.includes(d));
+    const conflicts = (b: Box) =>
+      placed.filter((q) => boxesOverlap(q, b)).length +
+      others.filter((q) => boxesOverlap(q, b)).length +
+      axes.filter(([a, c]) => segmentHitsBox(a, c, b)).length;
     let best = candidates[0];
+    let bestCount = Infinity;
     for (const c of candidates) {
-      const b = labelBox(measure, c, at, fs);
-      if (!placed.some((q) => boxesOverlap(q, b)) && !others.some((q) => boxesOverlap(q, b))) {
+      const n = conflicts(labelBox(measure, c, at, fs));
+      if (n < bestCount) {
         best = c;
-        break;
+        bestCount = n;
       }
+      if (n === 0) break;
     }
     placed.push(labelBox(measure, best, at, fs));
     out.push({ l: best, at });
   }
-  const blockers = [...placed, ...dots];
+  const blockers = [...placed, ...dots].map((b) => growBox(b, TICK_CLEARANCE_PX));
+  // One outline per solid (its edges), so the gap between two solids or loose points keeps its ticks.
+  const solidPts = new Map<string, Pt2[]>();
+  for (const q of drawing.prims) {
+    if (q.type !== 'line' || q.role !== 'edge' || !q.objectId) continue;
+    const list = solidPts.get(q.objectId) ?? [];
+    list.push(px(q.a), px(q.b));
+    solidPts.set(q.objectId, list);
+  }
+  const hulls = [...solidPts.values()].map(convexHull).filter((h) => h.length >= 3);
   for (const l of labels) {
     if (l.style === 'point' || l.style === 'vector') continue;
     const at = px(l.p);
-    if ((l.style === 'tick' || l.style === 'origin') && blockers.some((q) => boxesOverlap(q, labelBox(measure, l, at, fs)))) continue;
+    if (l.style === 'tick' || l.style === 'origin') {
+      const box = labelBox(measure, l, at, fs);
+      if (blockers.some((q) => boxesOverlap(q, box))) continue;
+      const c: Pt2 = [(box.minX + box.maxX) / 2, (box.minY + box.maxY) / 2];
+      if (l.style === 'tick' && hulls.some((h) => insideHull(h, c))) continue;
+    }
     out.push({ l, at });
   }
   return out;

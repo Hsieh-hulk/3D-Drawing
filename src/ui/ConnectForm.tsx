@@ -29,7 +29,14 @@ export function ConnectForm() {
       <div className="connect-row">
         <label className="connect-label">
           從
-          <select className="field select" value={from} onChange={(e) => setA(e.target.value)}>
+          <select
+            className="field select"
+            value={from}
+            onChange={(e) => {
+              setA(e.target.value);
+              setError('');
+            }}
+          >
             {names.map((n) => (
               <option key={n} value={n}>
                 {n}
@@ -39,7 +46,14 @@ export function ConnectForm() {
         </label>
         <label className="connect-label">
           到
-          <select className="field select" value={to} onChange={(e) => setB(e.target.value)}>
+          <select
+            className="field select"
+            value={to}
+            onChange={(e) => {
+              setB(e.target.value);
+              setError('');
+            }}
+          >
             {names
               .filter((n) => n !== from)
               .map((n) => (
@@ -65,12 +79,12 @@ export function ConnectForm() {
       {/* A plane needs 3+ points, so it is built by tapping them in the 3D view (same as 「▱ 建面」). */}
       <button
         type="button"
-        className="btn btn-ghost btn-small connect-plane"
+        className="btn btn-outline connect-plane"
         aria-pressed={drawTool === 'face'}
         onClick={() => setDrawTool('face')}
         title="開啟建面工具：在 3D 畫面依序點選 3 個以上的點；也可輸入「平面 ABC」"
       >
-        ▱ 平面：在圖上點選 3 個以上的點
+        ▱ 平面：在圖上點選 3 點以上
       </button>
       {error && (
         <p className="feedback is-error" role="alert">
