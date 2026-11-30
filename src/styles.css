@@ -556,6 +556,10 @@ body {
     overscroll-behavior-x: contain;
     scroll-snap-type: x proximity;
     scrollbar-width: none;
+    /* Same right-edge fade as .toolbar-groups: a half-cut key reads as "swipe for more". */
+    padding-right: 28px;
+    -webkit-mask-image: linear-gradient(to right, #000 calc(100% - 28px), transparent);
+    mask-image: linear-gradient(to right, #000 calc(100% - 28px), transparent);
   }
 
   .kbd-block--func::-webkit-scrollbar {
@@ -1747,7 +1751,7 @@ summary:focus-visible,
    * The input row stays visible (the body scrolls); a height the user dragged to is left alone.
    */
   .app:has(.kbd-panel) .panel:not(.has-custom-height) {
-    max-height: 28dvh;
+    max-height: max(112px, 16dvh);
   }
 
   .kbd-key {
