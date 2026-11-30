@@ -1,7 +1,7 @@
 import { sampleEquation } from './equationSampler';
 import { evaluate, normalizeInput, parseEquation, splitTopLevel } from './expr';
-import type { Vec3 } from './types';
-import { cross, dot, length, scale, sub } from './vec3';
+import { planeNormal } from './geometry';
+import { dot, length, scale, sub } from './vec3';
 import {
   PLANE_PALETTE,
   POINT_COLOR,
@@ -281,11 +281,7 @@ export function addPlane(scene: Scene, names: string[]): CommandResult {
   }
   const pos = pts.map((p) => coordsValue(p.coords));
   // Normal from the first non-collinear triple; every other point must lie on that plane.
-  let normal: Vec3 | null = null;
-  for (let i = 2; i < pos.length && !normal; i++) {
-    const n = cross(sub(pos[1], pos[0]), sub(pos[i], pos[0]));
-    if (length(n) > 1e-9) normal = n;
-  }
+  const normal = planeNormal(pos);
   if (!normal) return { ok: false, error: '這些點在同一直線上，無法決定平面' };
   const unit = scale(normal, 1 / length(normal));
   if (pos.some((p) => Math.abs(dot(sub(p, pos[0]), unit)) > 1e-6)) {

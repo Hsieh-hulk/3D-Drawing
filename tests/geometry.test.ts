@@ -1,5 +1,35 @@
 import { describe, expect, it } from 'vitest';
-import { clipLineToCube } from '../src/model/geometry';
+import { clipLineToCube, orderPolygon, planeNormal } from '../src/model/geometry';
+
+describe('planeNormal / orderPolygon', () => {
+  it('finds a normal even when the first two points coincide', () => {
+    const n = planeNormal([
+      [1, 1, 0],
+      [1, 1, 0],
+      [3, 1, 0],
+      [1, 4, 0],
+    ]);
+    expect(n).not.toBeNull();
+    expect(Math.abs(n![0]) + Math.abs(n![1])).toBeLessThan(1e-12);
+  });
+
+  it('returns null for collinear or coincident points', () => {
+    expect(planeNormal([[0, 0, 0], [0, 0, 0], [1, 0, 0], [2, 0, 0]])).toBeNull();
+    expect(planeNormal([[1, 1, 1], [1, 1, 1], [1, 1, 1]])).toBeNull();
+  });
+
+  it('orders a polygon whose first two points coincide', () => {
+    // Crossing order (bow-tie) with a duplicated start: ordering must still run and change it.
+    const pts: [number, number, number][] = [
+      [0, 0, 0],
+      [0, 0, 0],
+      [2, 2, 0],
+      [2, 0, 0],
+      [0, 2, 0],
+    ];
+    expect(orderPolygon(pts)).not.toEqual(pts);
+  });
+});
 
 describe('clipLineToCube', () => {
   it('extends a segment along an axis to the cube faces', () => {

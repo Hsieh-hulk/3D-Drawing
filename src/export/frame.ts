@@ -1,4 +1,4 @@
-import { coordsValue, vectorEndpoints, type Scene } from '../model/scene';
+import { coordsValue, findPoint, vectorEndpoints, type Scene } from '../model/scene';
 import type { ViewSettings } from '../model/types';
 import { projectToDrawing } from '../projection/project';
 import type { Drawing, ViewCamera } from '../projection/types';
@@ -41,11 +41,21 @@ export function fittedAxisRange(scene: Scene, max: number): number {
   const grow = (p: readonly number[]) => {
     for (const v of p) extent = Math.max(extent, Math.abs(v));
   };
+  // Segments, planes and solids are drawn from their points even when those points are hidden.
+  const growIds = (ids: readonly string[]) => {
+    for (const id of ids) {
+      const p = findPoint(scene, id);
+      if (p) grow(coordsValue(p.coords));
+    }
+  };
   for (const o of scene.objects) {
     if (!o.visible) continue;
     // A curve or surface fills the whole axis box, so shrinking the range would clip or drop it.
     if (o.kind === 'equation') extent = max;
     if (o.kind === 'point') grow(coordsValue(o.coords));
+    if (o.kind === 'segment') growIds([o.a, o.b]);
+    if (o.kind === 'plane') growIds(o.pointIds);
+    if (o.kind === 'solid') growIds(o.vertexIds);
     if (o.kind === 'vector') {
       const e = vectorEndpoints(scene, o);
       if (e) {
