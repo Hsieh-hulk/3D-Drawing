@@ -5,6 +5,7 @@ import { readStorage, writeStorage } from '../store/persistence';
 import { useAppStore } from '../store/useAppStore';
 import { applyKey, type KeypadAction } from './keypadEdit';
 import { NumericKeypad } from './NumericKeypad';
+import { useFadingFeedback } from './useFadingFeedback';
 
 const EXAMPLES = ['A(1, 2, 3)', 'B(0, √3, 1/2)', 'u = (1, -1, 2)', 'AB', '線段 BC', '直線 AC', '平面 ABC', 'y = x^2', 'x = sin(y)'];
 const MODE_KEY = 'quickInput.keypadMode';
@@ -44,7 +45,7 @@ export function QuickInput() {
   const scene = useAppStore((s) => s.scene);
   const [text, setText] = useState('');
   const [keypad, setKeypad] = useState(loadKeypadMode);
-  const [feedback, setFeedback] = useState<{ ok: boolean; text: string } | null>(null);
+  const { feedback, fading, setFeedback } = useFadingFeedback();
   const inputRef = useRef<HTMLInputElement>(null);
   /** Field (other than the quick input) the student is editing; the on-screen keyboard types into it. */
   const otherRef = useRef<HTMLInputElement | null>(null);
@@ -205,7 +206,7 @@ export function QuickInput() {
           dock,
         )}
 
-      <p id="quick-feedback" className={`feedback ${feedback ? (feedback.ok ? 'is-ok' : 'is-error') : ''}`} aria-live="polite">
+      <p id="quick-feedback" className={`feedback ${feedback ? (feedback.ok ? 'is-ok' : 'is-error') : ''}${fading ? ' is-fading' : ''}`} aria-live="polite">
         {feedback?.text ?? ''}
       </p>
 

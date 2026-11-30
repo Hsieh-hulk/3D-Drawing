@@ -1,16 +1,16 @@
-import { useEffect, useRef, useState, type ReactNode } from 'react';
+import { createContext, useContext, useEffect, useRef, useState, type ReactNode } from 'react';
 import { formatNumber } from '../model/expr';
 import {
   FILL_PALETTE,
   equations,
   findPoint,
+  groupBySolid,
   objectName,
   planeLabel,
   planes,
   points,
   segmentLabel,
   segments,
-  solids,
   solidTitle,
   vectorComponents,
   vectorLabel,
@@ -19,11 +19,17 @@ import {
   type PlaneObj,
   type PointObj,
   type SceneObject,
+  type SegmentObj,
+  type SolidGroup,
   type SolidObj,
+  type VectorObj,
 } from '../model/scene';
 import { useAppStore, type ActionResult } from '../store/useAppStore';
-import { confirmRemove } from './confirmRemove';
-import { EyeIcon, EyeOffIcon, GuidesIcon, TrashIcon } from './icons';
+import { canRemove, confirmRemove } from './confirmRemove';
+import { ExpandIcon, EyeIcon, EyeOffIcon, GuidesIcon, LockIcon, TrashIcon, UngroupIcon } from './icons';
+
+/** True for rows drawn under a solid (indented). */
+const NestedContext = createContext(false);
 
 /** Text field that commits on blur/Enter, keeps invalid drafts visible with an error, and reverts on Escape. */
 function CommitField(props: {
@@ -85,7 +91,9 @@ function RowActions({ obj }: { obj: SceneObject }) {
   const scene = useAppStore((s) => s.scene);
   const updateObject = useAppStore((s) => s.updateObject);
   const removeObject = useAppStore((s) => s.removeObject);
+  const ungroupSolid = useAppStore((s) => s.ungroupSolid);
   const name = objectName(scene, obj);
+  const locked = !canRemove(scene, obj);
 
   const remove = () => {
     if (confirmRemove(scene, obj)) removeObject(obj.id);
@@ -94,6 +102,20 @@ function RowActions({ obj }: { obj: SceneObject }) {
   return (
     <div className="row-actions">
       {obj.kind === 'point' && <GuidesToggle p={obj} />}
+      {obj.kind === 'solid' && (
+        <button
+          type="button"
+          className="icon-btn"
+          aria-label={`拆解 ${name}`}
+          title="拆解：變成獨立的點、線段與平面，之後可個別刪除"
+          onClick={(e) => {
+            e.stopPropagation();
+            ungroupSolid(obj.id);
+          }}
+        >
+          <UngroupIcon />
+        </button>
+      )}
       <button
         type="button"
         className="icon-btn"
@@ -106,17 +128,28 @@ function RowActions({ obj }: { obj: SceneObject }) {
       >
         {obj.visible ? <EyeIcon /> : <EyeOffIcon />}
       </button>
-      <button
-        type="button"
-        className="icon-btn icon-btn--danger"
-        aria-label={`刪除 ${name}`}
-        onClick={(e) => {
-          e.stopPropagation();
-          remove();
-        }}
-      >
-        <TrashIcon />
-      </button>
+      {locked ? (
+        <span
+          className="icon-btn icon-btn--locked"
+          role="img"
+          aria-label={`${name} 屬於幾何體，無法單獨刪除`}
+          title="屬於幾何體：請刪除整個幾何體，或先按「拆解」"
+        >
+          <LockIcon />
+        </span>
+      ) : (
+        <button
+          type="button"
+          className="icon-btn icon-btn--danger"
+          aria-label={`刪除 ${name}`}
+          onClick={(e) => {
+            e.stopPropagation();
+            remove();
+          }}
+        >
+          <TrashIcon />
+        </button>
+      )}
     </div>
   );
 }
@@ -144,6 +177,7 @@ function Row({ obj, children }: { obj: SceneObject; children: ReactNode }) {
   const selectedId = useAppStore((s) => s.selectedId);
   const select = useAppStore((s) => s.select);
   const selected = selectedId === obj.id;
+  const nested = useContext(NestedContext);
   const ref = useRef<HTMLLIElement>(null);
   // Selecting in the 3D view reveals the matching row in the list.
   useEffect(() => {
@@ -154,7 +188,7 @@ function Row({ obj, children }: { obj: SceneObject; children: ReactNode }) {
   return (
     <li
       ref={ref}
-      className={`obj-row${selected ? ' is-selected' : ''}${obj.visible ? '' : ' is-hidden'}`}
+      className={`obj-row${nested ? ' obj-row--nested' : ''}${selected ? ' is-selected' : ''}${obj.visible ? '' : ' is-hidden'}`}
       // Keyboard users select a row with Tab + Enter/Space (then Delete removes it, like a click).
       tabIndex={0}
       onClick={(e) => {
@@ -349,6 +383,90 @@ function SolidRow({ s }: { s: SolidObj }) {
   );
 }
 
+function VectorRow({ v }: { v: VectorObj }) {
+  const scene = useAppStore((s) => s.scene);
+  const comps = vectorComponents(scene, v);
+  return (
+    <Row obj={v}>
+      <div className="row-head">
+        <span className="swatch" style={{ background: v.color }} aria-hidden="true" />
+        <span className="obj-label">
+          <span className="vec-name" style={{ color: v.color }}>
+            {vectorLabel(scene, v)}
+          </span>
+          <span className="obj-meta">
+            {comps ? `= (${comps.map(formatNumber).join(', ')})` : ''}
+            {comps && comps.every((c) => Math.abs(c) < 1e-9) ? '　零向量' : ''}
+          </span>
+        </span>
+        <RowActions obj={v} />
+      </div>
+    </Row>
+  );
+}
+
+function SegmentRow({ s }: { s: SegmentObj }) {
+  const scene = useAppStore((st) => st.scene);
+  const setSegmentInfinite = useAppStore((st) => st.setSegmentInfinite);
+  return (
+    <Row obj={s}>
+      <div className="row-head">
+        <span className="swatch" style={{ background: s.color }} aria-hidden="true" />
+        <span className="obj-label">
+          {s.infinite ? '直線' : '線段'} {segmentLabel(scene, s)}
+        </span>
+        <button
+          type="button"
+          className="btn btn-small"
+          onClick={(e) => {
+            e.stopPropagation();
+            setSegmentInfinite(s.id, !s.infinite);
+          }}
+        >
+          改為{s.infinite ? '線段' : '直線'}
+        </button>
+        <RowActions obj={s} />
+      </div>
+    </Row>
+  );
+}
+
+function DerivedRow({ o }: { o: SceneObject }) {
+  if (o.kind === 'plane') return <PlaneRow pl={o} />;
+  if (o.kind === 'segment') return <SegmentRow s={o} />;
+  if (o.kind === 'vector') return <VectorRow v={o} />;
+  return null;
+}
+
+/** A solid with the objects built on it nested underneath; its vertices fold away by default. */
+function SolidGroupRows({ group }: { group: SolidGroup }) {
+  const { solid, vertices, derived } = group;
+  const [open, setOpen] = useState(false);
+  const selectedInside = useAppStore((s) => vertices.some((v) => v.id === s.selectedId));
+  // Selecting a vertex in the 3D view opens the folded list so its row can be revealed.
+  useEffect(() => {
+    if (selectedInside) setOpen(true);
+  }, [selectedInside]);
+  return (
+    <>
+      <SolidRow s={solid} />
+      <NestedContext.Provider value={true}>
+        {derived.map((o) => (
+          <DerivedRow key={o.id} o={o} />
+        ))}
+        {vertices.length > 0 && (
+          <li className="obj-group-toggle">
+            <button type="button" className="btn btn-small" aria-expanded={open} onClick={() => setOpen(!open)}>
+              <ExpandIcon open={open} /> 頂點 <span className="count">{vertices.length}</span>
+            </button>
+          </li>
+        )}
+        {open && vertices.map((p) => <PointRow key={p.id} p={p} />)}
+      </NestedContext.Provider>
+    </>
+  );
+}
+
 function Section({ title, count, children }: { title: string; count: number; children: ReactNode }) {
   if (count === 0) return null;
   return (
@@ -363,12 +481,13 @@ function Section({ title, count, children }: { title: string; count: number; chi
 
 export function ObjectList() {
   const scene = useAppStore((s) => s.scene);
-  const setSegmentInfinite = useAppStore((s) => s.setSegmentInfinite);
-  const pts = points(scene);
-  const vecs = vectors(scene);
-  const segs = segments(scene);
-  const sols = solids(scene);
-  const pls = planes(scene);
+  const { groups, grouped } = groupBySolid(scene);
+  // Objects already drawn under a solid are not repeated in the per-kind sections.
+  const free = <T extends SceneObject>(list: T[]) => list.filter((o) => !grouped.has(o.id));
+  const pts = free(points(scene));
+  const vecs = free(vectors(scene));
+  const segs = free(segments(scene));
+  const pls = free(planes(scene));
   const eqs = equations(scene);
 
   if (scene.objects.length === 0) {
@@ -388,9 +507,9 @@ export function ObjectList() {
         ))}
       </Section>
 
-      <Section title="幾何體" count={sols.length}>
-        {sols.map((s) => (
-          <SolidRow key={s.id} s={s} />
+      <Section title="幾何體" count={groups.length}>
+        {groups.map((g) => (
+          <SolidGroupRows key={g.solid.id} group={g} />
         ))}
       </Section>
 
@@ -407,49 +526,14 @@ export function ObjectList() {
       </Section>
 
       <Section title="向量" count={vecs.length}>
-        {vecs.map((v) => {
-          const comps = vectorComponents(scene, v);
-          return (
-            <Row key={v.id} obj={v}>
-              <div className="row-head">
-                <span className="swatch" style={{ background: v.color }} aria-hidden="true" />
-                <span className="obj-label">
-                  <span className="vec-name" style={{ color: v.color }}>
-                    {vectorLabel(scene, v)}
-                  </span>
-                  <span className="obj-meta">
-                    {comps ? `= (${comps.map(formatNumber).join(', ')})` : ''}
-                    {comps && comps.every((c) => Math.abs(c) < 1e-9) ? '　零向量' : ''}
-                  </span>
-                </span>
-                <RowActions obj={v} />
-              </div>
-            </Row>
-          );
-        })}
+        {vecs.map((v) => (
+          <VectorRow key={v.id} v={v} />
+        ))}
       </Section>
 
       <Section title="線段／直線" count={segs.length}>
-        {segs.map((s) => (
-          <Row key={s.id} obj={s}>
-            <div className="row-head">
-              <span className="swatch" style={{ background: s.color }} aria-hidden="true" />
-              <span className="obj-label">
-                {s.infinite ? '直線' : '線段'} {segmentLabel(scene, s)}
-              </span>
-              <button
-                type="button"
-                className="btn btn-small"
-                onClick={(e) => {
-                  e.stopPropagation();
-                  setSegmentInfinite(s.id, !s.infinite);
-                }}
-              >
-                改為{s.infinite ? '線段' : '直線'}
-              </button>
-              <RowActions obj={s} />
-            </div>
-          </Row>
+        {segs.map((sg) => (
+          <SegmentRow key={sg.id} s={sg} />
         ))}
       </Section>
     </>

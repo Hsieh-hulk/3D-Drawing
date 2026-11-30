@@ -114,3 +114,24 @@ export const TrashIcon = () => (
     <path d="M4 7h16M10 11v6M14 11v6M6 7l1 13h10l1-13M9 7V4h6v3" />
   </svg>
 );
+
+export const LockIcon = () => (
+  <svg {...common}>
+    <rect x="5" y="11" width="14" height="9" rx="2" />
+    <path d="M8 11V8a4 4 0 0 1 8 0v3" />
+  </svg>
+);
+
+/** Breaks a solid apart: one solid piece and one dashed piece pulling away. */
+export const UngroupIcon = () => (
+  <svg {...common}>
+    <rect x="3" y="3" width="9" height="9" rx="1.5" />
+    <rect x="12" y="12" width="9" height="9" rx="1.5" strokeDasharray="3 2.5" />
+  </svg>
+);
+
+export const ExpandIcon = ({ open }: { open: boolean }) => (
+  <svg {...common} width={16} height={16} style={{ transform: open ? 'rotate(90deg)' : undefined, transition: 'transform 0.15s ease' }}>
+    <path d="M9 6l6 6-6 6" />
+  </svg>
+);

@@ -345,6 +345,14 @@ body {
   line-height: 1.4;
 }
 
+.feedback {
+  transition: opacity 0.6s ease;
+}
+
+.feedback.is-fading {
+  opacity: 0;
+}
+
 .feedback.is-ok {
   color: var(--ok);
 }
@@ -1962,4 +1970,15 @@ summary:focus-visible,
     transition-duration: 0.01ms !important;
     scroll-behavior: auto !important;
   }
+}
+
+/* Objects nested under a solid in the object list */
+.obj-row--nested,
+.obj-group-toggle {
+  margin-left: 14px;
+}
+
+.icon-btn--locked {
+  cursor: help;
+  opacity: 0.6;
 }
