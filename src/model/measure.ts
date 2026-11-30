@@ -78,6 +78,8 @@ export interface PlaneInfo {
   base: Vec3;
   /** Names of the three points the plane was computed from, e.g. "ABC". */
   triple: string;
+  /** The same three names one by one (names like A' or A1 are more than one character). */
+  names: [string, string, string];
   coplanar: boolean;
 }
 
@@ -126,7 +128,8 @@ export function planeInfo(scene: Scene, pl: PlaneObj): PlaneInfo | null {
   const unit: Vec3 = [raw[0] / length(raw), raw[1] / length(raw), raw[2] / length(raw)];
   const coplanar = pos.every((p) => Math.abs(dot(unit, sub(p, p0))) <= eps * 10);
   const [n, d] = planeCoefficients(raw, dot(raw, p0));
-  return { n, d, base: p0, triple: [ps[0], ps[j], ps[k]].map((p) => p.name).join(''), coplanar };
+  const names: [string, string, string] = [ps[0].name, ps[j].name, ps[k].name];
+  return { n, d, base: p0, triple: names.join(''), names, coplanar };
 }
 
 const fmtCoef = (x: number) => (Number.isInteger(x) ? String(x) : formatDecimal(x));
@@ -181,7 +184,7 @@ export function measureOwn(scene: Scene, o: Measurable): MeasureResult {
         const missing = o.pointIds.some((id) => !findPoint(scene, id));
         return { lines: [], notice: missing ? NOTICE.missing : NOTICE.collinear };
       }
-      const t = info.triple;
+      const t = info.names;
       const lines: MeasureLine[] = [
         {
           label: '法向量',
@@ -194,7 +197,7 @@ export function measureOwn(scene: Scene, o: Measurable): MeasureResult {
           steps: [`代入 ${t[0]} ${formatVec(info.base)}：d = n · ${t[0]} = ${fmtCoef(info.d)}`],
         },
       ];
-      return info.coplanar ? { lines: [lines[1], lines[0]] } : { lines: [lines[1], lines[0]], notice: NOTICE.notCoplanar(t) };
+      return info.coplanar ? { lines: [lines[1], lines[0]] } : { lines: [lines[1], lines[0]], notice: NOTICE.notCoplanar(info.triple) };
     }
   }
 }
@@ -228,6 +231,8 @@ interface LineGeo {
   a: string;
   /** Direction name for working, e.g. "AB→". */
   dir: string;
+  /** Set for a finite segment: distances are measured to the line through it. */
+  note?: string;
 }
 
 type Geo<T> = { ok: true; value: T } | { ok: false; notice: string };
@@ -237,7 +242,9 @@ function lineGeo(scene: Scene, sg: SegmentObj): Geo<LineGeo> {
   if (!e) return { ok: false, notice: NOTICE.missing };
   const u = sub(e.end, e.start);
   if (length(u) <= epsFor(e.start, e.end)) return { ok: false, notice: NOTICE.zeroSegment };
-  return { ok: true, value: { p: e.start, u, a: findPoint(scene, sg.a)?.name ?? '?', dir: `${segmentLabel(scene, sg)}→` } };
+  const label = segmentLabel(scene, sg);
+  const note = sg.infinite ? undefined : `以線段 ${label} 所在直線計算`;
+  return { ok: true, value: { p: e.start, u, a: findPoint(scene, sg.a)?.name ?? '?', dir: `${label}→`, note } };
 }
 
 function planeGeo(scene: Scene, pl: PlaneObj): Geo<PlaneInfo> {
@@ -287,15 +294,18 @@ function angleLine(a: Vec3, b: Vec3, mode: 'vector' | 'line' | 'sin', names: [st
   return { label: '夾角', result, steps };
 }
 
+/** A factor in a product: negatives in brackets, so working never reads "+ -1·1" or "3·-1". */
+const factor = (x: number) => (x < 0 ? `(${formatExact(x)})` : formatExact(x));
+
 function dotLine(a: Vec3, b: Vec3, names: [string, string]): MeasureLine {
-  const terms = a.map((x, i) => `${formatExact(x)}·${b[i] < 0 ? `(${formatExact(b[i])})` : formatExact(b[i])}`);
+  const terms = a.map((x, i) => `${factor(x)}·${factor(b[i])}`);
   const result = formatExact(clean(dot(a, b)));
   return { label: '內積', result, steps: [`${names[0]}·${names[1]} = ${terms.join(' + ')}`, `= ${result}`] };
 }
 
 function crossLine(a: Vec3, b: Vec3, names: [string, string]): MeasureLine {
   const c = cleanVec(cross(a, b));
-  const det = (i: number, j: number) => `${formatExact(a[i])}·${formatExact(b[j])} − ${formatExact(a[j])}·${formatExact(b[i])}`;
+  const det = (i: number, j: number) => `${factor(a[i])}·${factor(b[j])} − ${factor(a[j])}·${factor(b[i])}`;
   return {
     label: '外積',
     result: formatVec(c),
@@ -334,7 +344,7 @@ function pointLineDistance(p: Vec3, pName: string, l: LineGeo): MeasureLine {
   const v = `${l.a}${pName}→`;
   const value = clean(length(c) / length(l.u), epsFor(p, l.p));
   return distanceLine(
-    [`d = |${v} × ${l.dir}| / |${l.dir}|`, `${v} = ${formatVec(ap)}，${v} × ${l.dir} = ${formatVec(c)}`, `= ${formatExact(length(c))} / ${formatExact(length(l.u))}`],
+    [`d = |${v} × ${l.dir}| / |${l.dir}|${l.note ? `（${l.note}）` : ''}`, `${v} = ${formatVec(ap)}，${v} × ${l.dir} = ${formatVec(c)}`, `= ${formatExact(length(c))} / ${formatExact(length(l.u))}`],
     value,
   );
 }

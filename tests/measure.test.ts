@@ -215,3 +215,27 @@ describe('measurePair: lines and planes', () => {
     expect(line(measurePair(s, PL(s, 0), PL(s, 3)), '夾角').result).toBe('45°');
   });
 });
+
+describe('review fixes', () => {
+  it('plane working uses full point names with primes', () => {
+    const s = build("A'(1,0,0)", "B'(0,1,0)", "C'(0,0,1)", "平面 A'B'C'");
+    const r = measureOwn(s, PL(s));
+    expect(line(r, '法向量').steps[0]).toContain("A'B'→ × A'C'→");
+    expect(line(r, '方程式').steps[0]).toContain("代入 A'");
+  });
+
+  it('point to a finite segment says the distance is to its line', () => {
+    const s = build('A(0,0,0)', 'B(1,0,0)', '線段 AB', 'P(3,1,0)');
+    const d = line(measurePair(s, P(s, 'P'), SG(s)), '距離');
+    expect(d.result).toBe('1');
+    expect(d.steps[0]).toContain('以線段 AB 所在直線計算');
+  });
+
+  it('negative factors are bracketed in dot and cross working', () => {
+    const s = build('u = (1,-1,0)', 'v = (1,1,1)', 'p = (1,-2,3)', 'q = (-1,0,2)');
+    expect(line(measurePair(s, V(s, 'u'), V(s, 'v')), '內積').steps[0]).toBe('u·v = 1·1 + (-1)·1 + 0·1');
+    const c = line(measurePair(s, V(s, 'p'), V(s, 'q')), '外積').steps[0];
+    expect(c).toContain('(-2)·2 − 3·0');
+    expect(c).not.toMatch(/·-|− -/);
+  });
+});
