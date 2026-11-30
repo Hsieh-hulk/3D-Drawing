@@ -10,6 +10,7 @@ import {
 import { buildExportFrame, exportFileName, MAX_PNG_SIDE, pngSize, type ExportFormat, type ExportFrame, type ExportOptions } from '../export/frame';
 import { viewportRegistry } from '../render3d/viewportRegistry';
 import { useAppStore } from '../store/useAppStore';
+import { isTouchPrimary } from './device';
 import { CloseIcon } from './icons';
 
 const FORMATS: { value: ExportFormat; label: string; hint: string }[] = [
@@ -76,6 +77,10 @@ export function ExportDialog({ open, onClose }: { open: boolean; onClose: () => 
   const [pointCoords, setPointCoords] = useState(view.showPointCoords);
   const pressTarget = useRef<EventTarget | null>(null);
   const shareable = useMemo(() => canShareFiles(), []);
+  // Desktop browsers can report file sharing too, but there "下載" is what people expect first; the
+  // GoodNotes / iPad tips only make sense on a touch device.
+  const touch = useMemo(() => isTouchPrimary(), []);
+  const shareFirst = shareable && touch;
 
   useEffect(() => {
     const d = dialogRef.current;
@@ -163,87 +168,98 @@ export function ExportDialog({ open, onClose }: { open: boolean; onClose: () => 
       </div>
 
       <div className="ex-body">
-        <div className={`ex-preview${opts.transparent ? ' is-transparent' : ''}`} ref={previewRef} aria-label="匯出預覽" role="img" />
-        <p className="ex-size">{sizeText}</p>
-
-        <div className="ex-field">
-          <span className="ex-label">格式</span>
-          <div className="segmented" role="group" aria-label="格式">
-            {FORMATS.map((f) => (
-              <button key={f.value} type="button" className="btn" aria-pressed={opts.format === f.value} onClick={() => set({ format: f.value })} title={f.hint}>
-                {f.label}
-              </button>
-            ))}
-          </div>
+        <div className="ex-preview-col">
+          <div className={`ex-preview${opts.transparent ? ' is-transparent' : ''}`} ref={previewRef} aria-label="匯出預覽" role="img" />
+          <p className="ex-size">{sizeText}</p>
         </div>
-        <p className="ex-hint">{FORMATS.find((f) => f.value === opts.format)!.hint}</p>
 
-        {opts.format === 'png' && (
-          <Segmented<1 | 2 | 4>
-            label="解析度"
-            value={opts.pngScale}
+        <div className="ex-options">
+          <div className="ex-field">
+            <span className="ex-label">格式</span>
+            <div className="segmented" role="group" aria-label="格式">
+              {FORMATS.map((f) => (
+                <button key={f.value} type="button" className="btn" aria-pressed={opts.format === f.value} onClick={() => set({ format: f.value })} title={f.hint}>
+                  {f.label}
+                </button>
+              ))}
+            </div>
+          </div>
+          <p className="ex-hint">{FORMATS.find((f) => f.value === opts.format)!.hint}</p>
+
+          {opts.format === 'png' && (
+            <Segmented<1 | 2 | 4>
+              label="解析度"
+              value={opts.pngScale}
+              options={[
+                { value: 1, label: '1×' },
+                { value: 2, label: '2×' },
+                { value: 4, label: '4×' },
+              ]}
+              onChange={(v) => set({ pngScale: v })}
+            />
+          )}
+          <Segmented<'t' | 'w'>
+            label="背景"
+            value={opts.transparent ? 't' : 'w'}
             options={[
-              { value: 1, label: '1×' },
-              { value: 2, label: '2×' },
-              { value: 4, label: '4×' },
+              { value: 't', label: '透明' },
+              { value: 'w', label: '白色' },
             ]}
-            onChange={(v) => set({ pngScale: v })}
+            onChange={(v) => set({ transparent: v === 't' })}
           />
-        )}
-        <Segmented<'t' | 'w'>
-          label="背景"
-          value={opts.transparent ? 't' : 'w'}
-          options={[
-            { value: 't', label: '透明' },
-            { value: 'w', label: '白色' },
-          ]}
-          onChange={(v) => set({ transparent: v === 't' })}
-        />
-        <Segmented label="線條" value={opts.lineScale} options={LINE_SCALES} onChange={(v) => set({ lineScale: v })} />
-        <Segmented label="字級" value={opts.fontScale} options={FONT_SCALES} onChange={(v) => set({ fontScale: v })} />
+          <Segmented label="線條" value={opts.lineScale} options={LINE_SCALES} onChange={(v) => set({ lineScale: v })} />
+          <Segmented label="字級" value={opts.fontScale} options={FONT_SCALES} onChange={(v) => set({ fontScale: v })} />
 
-        <div className="ex-field ex-field--wrap">
-          <span className="ex-label">內容</span>
-          <div className="ex-checks">
-            <Check checked={opts.showAxes} onChange={(v) => set({ showAxes: v })}>
-              座標軸
-            </Check>
-            <Check checked={opts.fitAxes} onChange={(v) => set({ fitAxes: v })}>
-              座標軸配合物件長度
-            </Check>
-            <Check checked={opts.showTickLabels} onChange={(v) => set({ showTickLabels: v })}>
-              刻度數字
-            </Check>
-            <Check checked={opts.showGrid} onChange={(v) => set({ showGrid: v })}>
-              網格
-            </Check>
-            <Check checked={opts.showHiddenLines} onChange={(v) => set({ showHiddenLines: v })}>
-              虛線
-            </Check>
-            <Check checked={pointCoords} onChange={setPointCoords}>
-              座標標籤
-            </Check>
+          <div className="ex-field ex-field--wrap">
+            <span className="ex-label">內容</span>
+            <div className="ex-checks">
+              <Check checked={opts.showAxes} onChange={(v) => set({ showAxes: v })}>
+                座標軸
+              </Check>
+              <Check checked={opts.fitAxes} onChange={(v) => set({ fitAxes: v })}>
+                座標軸配合物件長度
+              </Check>
+              <Check checked={opts.showTickLabels} onChange={(v) => set({ showTickLabels: v })}>
+                刻度數字
+              </Check>
+              <Check checked={opts.showGrid} onChange={(v) => set({ showGrid: v })}>
+                網格
+              </Check>
+              <Check checked={opts.showHiddenLines} onChange={(v) => set({ showHiddenLines: v })}>
+                虛線
+              </Check>
+              <Check checked={pointCoords} onChange={setPointCoords}>
+                座標標籤
+              </Check>
+            </div>
           </div>
+          <p className="ex-hint">視角與畫面相同（放大畫面＝匯出較大的圖）；圖會自動裁切到內容範圍。</p>
+          {touch && <p className="ex-hint">貼進 GoodNotes 建議：PDF 放大最清楚；PNG 透明背景可疊在筆記紙上。</p>}
         </div>
-        <p className="ex-hint">視角與畫面相同（放大畫面＝匯出較大的圖）；圖會自動裁切到內容範圍。</p>
-        <p className="ex-hint">貼進 GoodNotes 建議：PDF 放大最清楚；PNG 透明背景可疊在筆記紙上。</p>
       </div>
 
       <div className="ex-actions">
-        {shareable && (
+        {shareFirst && (
           <button type="button" className="btn btn-primary" disabled={busy || !frame} onClick={() => run('share')}>
             分享到其他 App
           </button>
         )}
-        <button type="button" className={`btn ${shareable ? 'btn-outline' : 'btn-primary'}`} disabled={busy || !frame} onClick={() => run('download')}>
+        <button type="button" className={`btn ${shareFirst ? 'btn-outline' : 'btn-primary'}`} disabled={busy || !frame} onClick={() => run('download')}>
           下載
         </button>
+        {shareable && !shareFirst && (
+          <button type="button" className="btn btn-outline" disabled={busy || !frame} onClick={() => run('share')}>
+            分享
+          </button>
+        )}
       </div>
-      <p className="ex-hint ex-share-hint">
-        {shareable
-          ? 'iPad：按「分享到其他 App」後選擇 GoodNotes，即可直接放進筆記。'
-          : '這個瀏覽器不支援直接分享檔案，請下載後再匯入 GoodNotes。（iPad Safari 以 HTTPS 或本機網址開啟時會出現「分享」按鈕）'}
-      </p>
+      {touch && (
+        <p className="ex-hint ex-share-hint">
+          {shareable
+            ? 'iPad：按「分享到其他 App」後選擇 GoodNotes，即可直接放進筆記。'
+            : '這個瀏覽器不支援直接分享檔案，請下載後再匯入 GoodNotes。（iPad Safari 以 HTTPS 或本機網址開啟時會出現「分享」按鈕）'}
+        </p>
+      )}
       <p className={`feedback ${status ? (status.ok ? 'is-ok' : 'is-error') : ''}`} aria-live="polite">
         {status?.text ?? ''}
       </p>

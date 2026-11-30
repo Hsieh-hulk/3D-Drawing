@@ -86,6 +86,12 @@ export function QuickInput() {
     };
   }, []);
 
+  /** Every edit of the field goes through here: an error belongs to the text that caused it, so editing clears it. */
+  const changeText = (v: string) => {
+    setText(v);
+    if (feedback?.ok === false) setFeedback(null);
+  };
+
   const submit = () => {
     const r = runCommand(text);
     if (r.ok) {
@@ -112,7 +118,7 @@ export function QuickInput() {
     const start = el?.selectionStart ?? text.length;
     const end = el?.selectionEnd ?? text.length;
     const r = applyKey(text, start, end, action);
-    setText(r.text);
+    changeText(r.text);
     requestAnimationFrame(() => {
       el?.focus();
       el?.setSelectionRange(r.caret, r.caret);
@@ -140,8 +146,9 @@ export function QuickInput() {
           ref={inputRef}
           className="field quick-field"
           value={text}
-          onChange={(e) => setText(e.target.value)}
-          placeholder="輸入 A(1,2,3) 或 y=x^2"
+          onChange={(e) => changeText(e.target.value)}
+          // Short enough for the 320px panel (more formats are under 「輸入格式說明」).
+          placeholder="例：A(1,2,3)"
           aria-label="輸入點、向量或線段"
           aria-invalid={feedback?.ok === false}
           aria-describedby="quick-feedback"
@@ -244,7 +251,7 @@ export function QuickInput() {
         <p className="chip-hint">點範例會填入輸入框，再按「新增」。</p>
         <div className="chip-row">
           {EXAMPLES.map((ex) => (
-            <button key={ex} type="button" className="chip" onClick={() => setText(ex)}>
+            <button key={ex} type="button" className="chip" onClick={() => changeText(ex)}>
               {ex}
             </button>
           ))}

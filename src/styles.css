@@ -682,13 +682,14 @@ body {
   margin-top: 8px;
 }
 
+/* Same look as the vector / segment / line buttons above it, so it reads as a button, not a hint. */
 .connect-plane {
   width: 100%;
   margin-top: 6px;
-  font-size: 13px;
 }
 
 .connect-plane[aria-pressed='true'] {
+  border-color: var(--accent);
   color: var(--accent);
   background: var(--accent-soft);
 }
@@ -1289,6 +1290,17 @@ body {
   inset: -4px -20px -4px 0;
 }
 
+/* Fingers (landscape iPad): a wider tab that looks as easy to hit as it is; the touch area stays ≥ 44px. */
+@media (pointer: coarse) {
+  .panel-toggle {
+    width: 36px;
+  }
+
+  .panel-toggle::after {
+    inset: -4px -8px -4px 0;
+  }
+}
+
 .workspace.is-panel-closed .panel {
   display: none;
 }
@@ -1575,6 +1587,35 @@ body {
 
 .export-dialog .feedback {
   margin: 4px 20px 16px;
+}
+
+/* Wide screens (laptops, projectors): preview on the left, options on the right, so a short window
+   (e.g. 1330×735) shows every option without scrolling past a tall preview. */
+@media (min-width: 900px) {
+  .export-dialog {
+    width: min(960px, calc(100vw - 32px));
+  }
+
+  .ex-body {
+    display: grid;
+    grid-template-columns: minmax(0, 1.3fr) minmax(300px, 1fr);
+    gap: 24px;
+    align-items: start;
+  }
+
+  .ex-preview-col {
+    position: sticky;
+    top: 0;
+  }
+
+  .ex-preview {
+    min-height: 240px;
+    max-height: calc(100dvh - 240px);
+  }
+
+  .ex-preview-canvas {
+    max-height: calc(100dvh - 258px);
+  }
 }
 
 /* ---------- Responsive layout (M5) ---------- */

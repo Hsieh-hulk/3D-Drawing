@@ -58,7 +58,11 @@ export function SolidForm() {
                 <input
                   className="field"
                   value={values[key] ?? String(p.default)}
-                  onChange={(e) => setValues((v) => ({ ...v, [key]: e.target.value }))}
+                  onChange={(e) => {
+                    setValues((v) => ({ ...v, [key]: e.target.value }));
+                    // An error belongs to the value that caused it: editing clears it (a success message stays).
+                    if (feedback?.ok === false) setFeedback(null);
+                  }}
                   inputMode="decimal"
                   autoComplete="off"
                 />
