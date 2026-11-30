@@ -345,6 +345,14 @@ body {
   line-height: 1.4;
 }
 
+.feedback {
+  transition: opacity 0.6s ease;
+}
+
+.feedback.is-fading {
+  opacity: 0;
+}
+
 .feedback.is-ok {
   color: var(--ok);
 }

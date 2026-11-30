@@ -3,13 +3,14 @@ import { evaluate } from '../model/expr';
 import type { SolidTemplate } from '../model/scene';
 import { TEMPLATES, templateSpec } from '../model/solids';
 import { useAppStore } from '../store/useAppStore';
+import { useFadingFeedback } from './useFadingFeedback';
 
 /** Inserts a solid template; vertices become ordinary named points. */
 export function SolidForm() {
   const addSolid = useAppStore((s) => s.addSolid);
   const [template, setTemplate] = useState<SolidTemplate>('cube');
   const [values, setValues] = useState<Record<string, string>>({});
-  const [feedback, setFeedback] = useState<{ ok: boolean; text: string } | null>(null);
+  const { feedback, fading, setFeedback } = useFadingFeedback();
   const spec = templateSpec(template);
 
   const submit = () => {
@@ -69,7 +70,7 @@ export function SolidForm() {
           加入{spec.label.split('（')[0]}
         </button>
         <p className="solid-hint">一角放在原點，頂點自動命名，可再用來畫向量或平面。</p>
-        <p className={`feedback ${feedback ? (feedback.ok ? 'is-ok' : 'is-error') : ''}`} aria-live="polite">
+        <p className={`feedback ${feedback ? (feedback.ok ? 'is-ok' : 'is-error') : ''}${fading ? ' is-fading' : ''}`} aria-live="polite">
           {feedback?.text ?? ''}
         </p>
       </div>
