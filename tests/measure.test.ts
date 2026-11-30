@@ -166,3 +166,52 @@ describe('compareTargets', () => {
     expect(labels.some((l) => l.startsWith('向量'))).toBe(false);
   });
 });
+
+const labels = (r: MeasureResult) => r.lines.map((l) => `${l.label}=${l.result}`);
+
+describe('measurePair: lines and planes', () => {
+  it('parallel lines', () => {
+    const s = build('A(0,0,0)', 'B(1,0,0)', 'C(0,1,0)', 'D(1,1,0)', '直線 AB', '直線 CD');
+    expect(labels(measurePair(s, SG(s, 0), SG(s, 1)))).toEqual(['位置關係=平行', '夾角=0°', '距離=1']);
+  });
+
+  it('lines sharing an endpoint intersect', () => {
+    const s = build('A(0,0,0)', 'B(1,0,0)', 'C(0,1,0)', '線段 AB', '線段 AC');
+    expect(labels(measurePair(s, SG(s, 0), SG(s, 1)))).toEqual(['位置關係=相交', '夾角=90°', '距離=0']);
+  });
+
+  it('skew lines with their distance', () => {
+    const s = build('A(0,0,0)', 'B(1,0,0)', 'E(0,1,1)', 'F(0,2,1)', '直線 AB', '直線 EF');
+    expect(labels(measurePair(s, SG(s, 0), SG(s, 1)))).toEqual(['位置關係=歪斜', '夾角=90°', '距離=1']);
+  });
+
+  it('coincident lines', () => {
+    const s = build('A(0,0,0)', 'B(1,0,0)', 'H(2,0,0)', '直線 AB', '直線 AH');
+    expect(labels(measurePair(s, SG(s, 0), SG(s, 1)))).toEqual(['位置關係=重合', '夾角=0°']);
+  });
+
+  it('line against a plane: angle via arcsin', () => {
+    const s = build('A(0,0,0)', 'B(1,0,0)', 'C(0,1,0)', '平面 ABC', 'G(1,1,1)', '線段 AG');
+    const r = measurePair(s, SG(s), PL(s));
+    expect(line(r, '夾角').result).toBe('35.26°');
+    expect(line(r, '夾角').steps.join('\n')).toContain('arcsin');
+  });
+
+  it('line parallel to a plane, and a line lying in it', () => {
+    const s = build('A(0,0,0)', 'B(1,0,0)', 'C(0,1,0)', '平面 ABC', 'J(0,0,1)', 'K(1,0,1)', '直線 JK', '直線 BC');
+    expect(labels(measurePair(s, SG(s, 0), PL(s)))).toEqual(['位置關係=平行', '距離=1']);
+    expect(labels(measurePair(s, SG(s, 1), PL(s)))).toEqual(['位置關係=在平面上', '距離=0']);
+  });
+
+  it('plane against plane', () => {
+    const s = build(
+      'A(0,0,0)', 'B(1,0,0)', 'C(0,1,0)', '平面 ABC', // z = 0
+      'D(0,0,1)', '平面 ACD', // x = 0
+      'E(0,0,2)', 'F(1,0,2)', 'G(0,1,2)', '平面 EFG', // z = 2
+      'H(1,0,-1)', '平面 ACH', // x + z = 0
+    );
+    expect(line(measurePair(s, PL(s, 0), PL(s, 1)), '夾角').result).toBe('90°');
+    expect(labels(measurePair(s, PL(s, 0), PL(s, 2)))).toEqual(['位置關係=平行', '距離=2']);
+    expect(line(measurePair(s, PL(s, 0), PL(s, 3)), '夾角').result).toBe('45°');
+  });
+});

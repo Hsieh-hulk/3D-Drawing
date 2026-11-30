@@ -379,5 +379,70 @@ export function measurePair(scene: Scene, a: Measurable, b: Measurable): Measure
     }
   }
 
+  if (a.kind === 'segment') {
+    const ga = lineGeo(scene, a);
+    if (!ga.ok) return fail(ga);
+    if (b.kind === 'segment') {
+      const gb = lineGeo(scene, b);
+      return gb.ok ? lineLine(ga.value, gb.value) : fail(gb);
+    }
+    if (b.kind === 'plane') {
+      const gb = planeGeo(scene, b);
+      return gb.ok ? linePlane(ga.value, gb.value) : fail(gb);
+    }
+  }
+
+  if (a.kind === 'plane' && b.kind === 'plane') {
+    const ga = planeGeo(scene, a);
+    if (!ga.ok) return fail(ga);
+    const gb = planeGeo(scene, b);
+    return gb.ok ? planePlane(ga.value, gb.value) : fail(gb);
+  }
+
   return { lines: [] };
+}
+
+const relation = (result: string, steps: string[] = []): MeasureLine => ({ label: '位置關係', result, steps });
+const parallelTol = (a: Vec3, b: Vec3) => 1e-9 * length(a) * length(b);
+
+function lineLine(l1: LineGeo, l2: LineGeo): MeasureResult {
+  const c = cross(l1.u, l2.u);
+  const w = sub(l2.p, l1.p);
+  const eps = epsFor(l1.p, l2.p, l1.u, l2.u);
+  if (length(c) <= parallelTol(l1.u, l2.u)) {
+    const zero: MeasureLine = { label: '夾角', result: '0°', steps: [`${l1.dir} × ${l2.dir} = 0，方向平行`] };
+    if (length(cross(w, l1.u)) <= eps * length(l1.u)) return { lines: [relation('重合', ['方向平行，且有共同點']), zero] };
+    const d = pointLineDistance(l2.p, l2.a, l1);
+    return { lines: [relation('平行', ['方向平行，沒有共同點']), zero, d] };
+  }
+  const mixed = dot(w, c);
+  const angle = angleLine(l1.u, l2.u, 'line', [l1.dir, l2.dir]);
+  if (Math.abs(mixed) <= eps * length(c)) {
+    return { lines: [relation('相交', ['不平行且共平面（混合積為 0）']), angle, { label: '距離', result: '0', steps: ['兩直線相交，距離為 0'] }] };
+  }
+  const w12 = `${l1.a}${l2.a}→`;
+  return {
+    lines: [
+      relation('歪斜', ['不平行也不相交（混合積不為 0）']),
+      angle,
+      distanceLine([`d = |${w12} · (${l1.dir} × ${l2.dir})| / |${l1.dir} × ${l2.dir}|`, `= ${formatExact(Math.abs(mixed))} / ${formatExact(length(c))}`], Math.abs(mixed) / length(c)),
+    ],
+  };
+}
+
+function linePlane(l: LineGeo, pl: PlaneInfo): MeasureResult {
+  if (Math.abs(dot(l.u, pl.n)) <= parallelTol(l.u, pl.n)) {
+    const d = pointPlaneDistance(l.p, pl);
+    const inPlane = d.result === '0';
+    return { lines: [relation(inPlane ? '在平面上' : '平行', [`${l.dir} · n = 0，直線與平面平行`]), d] };
+  }
+  return { lines: [angleLine(l.u, pl.n, 'sin', [l.dir, 'n'])] };
+}
+
+function planePlane(p1: PlaneInfo, p2: PlaneInfo): MeasureResult {
+  if (length(cross(p1.n, p2.n)) <= parallelTol(p1.n, p2.n)) {
+    const d = pointPlaneDistance(p2.base, p1);
+    return { lines: [relation(d.result === '0' ? '重合' : '平行', ['n₁ × n₂ = 0，法向量平行']), d] };
+  }
+  return { lines: [angleLine(p1.n, p2.n, 'line', ['n₁', 'n₂'])] };
 }
