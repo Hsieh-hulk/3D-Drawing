@@ -20,4 +20,13 @@ describe('fitPlan', () => {
     const r = fitPlan(box, 100, 100, { top: 80, right: 0, bottom: 80, left: 0 });
     expect(Number.isFinite(r.scaleNeeded)).toBe(true);
   });
+
+  it('keeps room for point labels, but never more than 22% of the screen per side', () => {
+    const plain = fitPlan(box, 800, 600, NO_INSETS);
+    const padded = fitPlan(box, 800, 600, NO_INSETS, { x: 80, y: 30 });
+    expect(padded.scaleNeeded).toBeCloseTo(540 / 2.4); // height 600 - 2*30
+    expect(padded.scaleNeeded).toBeLessThan(plain.scaleNeeded);
+    const huge = fitPlan(box, 400, 300, NO_INSETS, { x: 500, y: 500 });
+    expect(huge.scaleNeeded).toBeCloseTo((300 * 0.56) / 2.4);
+  });
 });

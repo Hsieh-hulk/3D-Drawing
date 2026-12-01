@@ -114,6 +114,8 @@ export function ViewTools() {
     }
     return insets;
   };
+  /** Room for point labels around the outermost points: name only, or name plus "(x, y, z)" text. */
+  const labelPad = (withCoords: boolean) => (withCoords ? { x: 80, y: 30 } : { x: 28, y: 24 });
   const zoom = (f: number) => viewportRegistry.current?.zoomBy(f);
   /** Frames every visible point and vector (objects far outside the view are found again). */
   const fitAll = () => {
@@ -126,7 +128,7 @@ export function ViewTools() {
       if (e) pts.push(e.start, e.end);
     }
     const R = v.axisRange;
-    viewportRegistry.current?.fitTo(pts.length > 0 ? [...pts, [0, 0, 0]] : [[-R, -R, -R], [R, R, R]], overlayInsets());
+    viewportRegistry.current?.fitTo(pts.length > 0 ? [...pts, [0, 0, 0]] : [[-R, -R, -R], [R, R, R]], overlayInsets(), labelPad(v.showPointCoords));
   };
 
   return (

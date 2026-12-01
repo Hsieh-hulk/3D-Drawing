@@ -236,7 +236,7 @@ export class SceneController {
    * Pans and zooms (keeping the viewing direction) so every given point is on screen with a margin,
    * e.g. to find an object placed far outside the current view.
    */
-  fitTo(points: Vec3[], insets: Insets = NO_INSETS): void {
+  fitTo(points: Vec3[], insets: Insets = NO_INSETS, pad = { x: 0, y: 0 }): void {
     if (points.length === 0 || this.width === 0 || this.height === 0) return;
     this.transition = null;
     const cam = this.getViewCamera();
@@ -245,7 +245,7 @@ export class SceneController {
     const ys = pts.map((p) => p[1]);
     const box = { minX: Math.min(...xs), maxX: Math.max(...xs), minY: Math.min(...ys), maxY: Math.max(...ys) };
     // Zoom: the box plus margin fills the part of the screen the floating bars leave free.
-    const { scaleNeeded, offsetPx } = fitPlan(box, this.width, this.height, insets);
+    const { scaleNeeded, offsetPx } = fitPlan(box, this.width, this.height, insets, pad);
     const zoom = (this.camera.zoom * scaleNeeded) / this.pxPerUnit();
     this.camera.zoom = Math.min(MAX_ZOOM, Math.max(MIN_ZOOM, zoom));
     this.camera.updateProjectionMatrix();
