@@ -14,6 +14,9 @@ interface BaseObj {
   visible: boolean;
 }
 
+/** A dragged label stays within this many px of its point (also what an imported file may carry). */
+export const LABEL_OFFSET_LIMIT = 400;
+
 export interface PointObj extends BaseObj {
   kind: 'point';
   name: string;
@@ -22,6 +25,8 @@ export interface PointObj extends BaseObj {
   guides?: boolean;
   /** Leave this point's coordinates out of its label even when point coordinates are shown globally. */
   hideCoords?: boolean;
+  /** Manual label position: offset of the label centre from the point, px (x right, y up). */
+  labelOffset?: [number, number];
 }
 
 export type VectorDef =

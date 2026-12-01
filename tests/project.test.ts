@@ -176,3 +176,28 @@ describe('cancelling a drag (QA-28)', () => {
     expect(after.past).toHaveLength(pastLen);
   });
 });
+
+describe('hand-placed labels in project files', () => {
+  it('keeps a label offset and clamps a wild one from an imported file', () => {
+    let scene = build('P(1, 2, 3)');
+    scene = { objects: scene.objects.map((o) => (o.kind === 'point' && o.name === 'P' ? { ...o, labelOffset: [20, -15] as [number, number] } : o)) };
+    const r = parseProject(serializeProject(scene, DEFAULT_VIEW));
+    if (!r.ok) throw new Error(r.error);
+    expect(pointByName(r.scene, 'P')?.labelOffset).toEqual([20, -15]);
+
+    const wild = JSON.parse(serializeProject(scene, DEFAULT_VIEW));
+    for (const o of wild.scene?.objects ?? wild.objects ?? []) if (o.name === 'P') o.labelOffset = [99999, -99999];
+    const r2 = parseProject(JSON.stringify(wild));
+    if (!r2.ok) throw new Error(r2.error);
+    expect(pointByName(r2.scene, 'P')?.labelOffset).toEqual([400, -400]);
+  });
+
+  it('drops a malformed offset', () => {
+    const scene = build('P(1, 2, 3)');
+    const text = JSON.parse(serializeProject(scene, DEFAULT_VIEW));
+    for (const o of text.scene?.objects ?? text.objects ?? []) if (o.name === 'P') o.labelOffset = ['a', 1];
+    const r = parseProject(JSON.stringify(text));
+    if (!r.ok) throw new Error(r.error);
+    expect(pointByName(r.scene, 'P')?.labelOffset).toBeUndefined();
+  });
+});

@@ -3,7 +3,7 @@ import { fitPlan, NO_INSETS, type Insets } from './fit';
 import * as THREE from 'three';
 import { OrbitControls } from 'three/examples/jsm/controls/OrbitControls.js';
 import { formatNumber } from '../model/expr';
-import { coordsValue, findPoint, type Scene } from '../model/scene';
+import { coordsValue, findPoint, LABEL_OFFSET_LIMIT, type Scene } from '../model/scene';
 import type { Vec3, ViewPreset, ViewSettings } from '../model/types';
 import { WORLD_UP, presetCameraPosition } from '../model/viewPresets';
 import { axisStep } from '../projection/axisScale';
@@ -11,7 +11,7 @@ import { AXIS_COLORS, projectAutoAxes, projectPoint, projectToDrawing, sceneOccl
 import type { Bounds, Drawing, Prim, Pt2, ViewCamera } from '../projection/types';
 import type { OccluderSet } from '../projection/visibility';
 import { CanvasPainter } from '../render2d/canvasRenderer';
-import { DEFAULT_STYLE, paintDrawing, toPx, type PxTransform } from '../render2d/paint';
+import { DEFAULT_STYLE, paintDrawing, pointLabelBoxes, toPx, type PxTransform } from '../render2d/paint';
 import { axisDragDelta, choosePlaneAxis, hitTest, screenToDrawing, snapValue, solveOnPlane } from './interaction';
 
 const CAMERA_DISTANCE = 30;
@@ -50,6 +50,8 @@ export interface InteractionCallbacks {
   onDragMove(id: string, pos: Vec3): void;
   /** A started drag was aborted (Escape / Ctrl+Z mid-drag): put the point back. */
   onDragCancel(): void;
+  /** A point's label is being dragged to a new offset (px, y up). `onDragStart` marks the undo step. */
+  onLabelMove(id: string, offset: Pt2): void;
   /** Tap on empty space in place mode. */
   onPlace(pos: Vec3): void;
   /** Line tool: released a drag from one point onto another. */
@@ -67,6 +69,14 @@ interface LinkState {
   fromId: string;
   cur: Pt2;
   overId: string | null;
+}
+
+interface LabelDragState {
+  pointerId: number;
+  id: string;
+  startPx: Pt2;
+  startOffset: Pt2;
+  moved: boolean;
 }
 
 interface DragState {
@@ -107,6 +117,9 @@ export class SceneController {
   private view: ViewSettings | null = null;
   private placeMode = false;
   private drawTool: DrawTool = null;
+  private labelDrag: LabelDragState | null = null;
+  /** Heights of the point(s) under the mouse, shown as a small tag. */
+  private hoverTip: { at: Pt2; text: string } | null = null;
   private measureOverlay: Overlay[] = [];
   private previewOverlay: Overlay[] = [];
   private faceDraft: string[] = [];
@@ -169,6 +182,7 @@ export class SceneController {
     container.addEventListener('pointermove', this.onPointerMove, { capture: true });
     container.addEventListener('pointerup', this.onPointerUp, { capture: true });
     container.addEventListener('pointercancel', this.onPointerCancel, { capture: true });
+    container.addEventListener('pointerleave', this.onPointerLeave);
     // iPad / phones: a long press must never start text selection or open the callout menu.
     container.addEventListener('selectstart', preventDefault);
     container.addEventListener('contextmenu', preventDefault);
@@ -203,13 +217,15 @@ export class SceneController {
   cancelDrag(): boolean {
     const d = this.drag;
     const l = this.link;
-    if (!d && !l) return false;
-    const id = d?.pointerId ?? l!.pointerId;
+    const ld = this.labelDrag;
+    if (!d && !l && !ld) return false;
+    const id = d?.pointerId ?? l?.pointerId ?? ld!.pointerId;
     if (this.container.hasPointerCapture(id)) this.container.releasePointerCapture(id);
     this.drag = null;
     this.link = null;
+    this.labelDrag = null;
     this.dirty = true;
-    if (d?.moved) this.callbacks.onDragCancel();
+    if (d?.moved || ld?.moved) this.callbacks.onDragCancel();
     return true;
   }
 
@@ -375,6 +391,7 @@ export class SceneController {
     this.container.removeEventListener('pointermove', this.onPointerMove, { capture: true });
     this.container.removeEventListener('pointerup', this.onPointerUp, { capture: true });
     this.container.removeEventListener('pointercancel', this.onPointerCancel, { capture: true });
+    this.container.removeEventListener('pointerleave', this.onPointerLeave);
     this.container.removeEventListener('selectstart', preventDefault);
     this.container.removeEventListener('contextmenu', preventDefault);
     this.container.classList.remove('is-placing', 'is-hovering', 'is-drawing');
@@ -537,6 +554,19 @@ export class SceneController {
         }
         return;
       }
+      const label = this.labelAt(x, y);
+      if (label) {
+        e.stopPropagation();
+        e.preventDefault();
+        try {
+          this.container.setPointerCapture(e.pointerId);
+        } catch {
+          /* see startDrag */
+        }
+        this.labelDrag = { pointerId: e.pointerId, id: label.objectId, startPx: [x, y], startOffset: label.offsetPx, moved: false };
+        this.dirty = true;
+        return;
+      }
     }
 
     // 3. Anything else: OrbitControls rotates; remember the position to detect a tap on release.
@@ -564,6 +594,19 @@ export class SceneController {
       l.cur = [x, y];
       l.overId = over && over !== l.fromId ? over : null;
       this.dirty = true;
+      return;
+    }
+    const ld = this.labelDrag;
+    if (ld && e.pointerId === ld.pointerId) {
+      e.stopPropagation();
+      const [x, y] = this.local(e);
+      if (!ld.moved) {
+        if (Math.hypot(x - ld.startPx[0], y - ld.startPx[1]) < DRAG_START_PX) return;
+        ld.moved = true;
+        this.callbacks.onDragStart();
+      }
+      const clamp = (n: number) => Math.max(-LABEL_OFFSET_LIMIT, Math.min(LABEL_OFFSET_LIMIT, Math.round(n)));
+      this.callbacks.onLabelMove(ld.id, [clamp(ld.startOffset[0] + x - ld.startPx[0]), clamp(ld.startOffset[1] - (y - ld.startPx[1]))]);
       return;
     }
     const d = this.drag;
@@ -614,6 +657,15 @@ export class SceneController {
       if (target && target !== l.fromId) this.callbacks.onConnect(l.fromId, target);
       return;
     }
+    const ld = this.labelDrag;
+    if (ld && e.pointerId === ld.pointerId) {
+      e.stopPropagation();
+      if (this.container.hasPointerCapture(e.pointerId)) this.container.releasePointerCapture(e.pointerId);
+      this.labelDrag = null;
+      this.dirty = true;
+      if (!ld.moved) this.callbacks.onSelect(ld.id); // a tap on the label selects its point
+      return;
+    }
     const d = this.drag;
     if (d && e.pointerId === d.pointerId) {
       e.stopPropagation();
@@ -630,10 +682,13 @@ export class SceneController {
     }
   };
 
+  private onPointerLeave = (): void => this.setHoverTip(null);
+
   private onPointerCancel = (e: PointerEvent): void => {
     this.activePointers.delete(e.pointerId);
     if (this.drag?.pointerId === e.pointerId) this.drag = null;
     if (this.link?.pointerId === e.pointerId) this.link = null;
+    if (this.labelDrag?.pointerId === e.pointerId) this.labelDrag = null;
     if (this.tap?.pointerId === e.pointerId) this.tap = null;
     this.dirty = true;
   };
@@ -667,7 +722,47 @@ export class SceneController {
     const [x, y] = this.local(e);
     const overHandle = this.handles().some((h) => Math.hypot(h.knob[0] - x, h.knob[1] - y) <= 14);
     const hit = !overHandle && this.drawing ? hitTest(this.drawing, this.transform(), x, y, 12) : null;
-    this.container.classList.toggle('is-hovering', overHandle || hit?.kind === 'point');
+    const overLabel = !overHandle && hit?.kind !== 'point' && !this.drawTool && !!this.labelAt(x, y);
+    this.container.classList.toggle('is-hovering', overHandle || hit?.kind === 'point' || overLabel);
+    this.setHoverTip(hit?.kind === 'point' && !this.drawTool ? hit.id : null);
+  }
+
+  /** The hand-draggable point label under (x, y), if any (the last one drawn wins). */
+  private labelAt(x: number, y: number): { objectId: string; offsetPx: Pt2 } | null {
+    if (!this.drawing || this.drawTool) return null;
+    const t = this.transform();
+    const boxes = pointLabelBoxes((s, f) => new CanvasPainter(this.ctx).measure(s, f), this.drawing, (q) => toPx(t, q), DEFAULT_STYLE.fontScale);
+    const pad = 3;
+    for (let i = boxes.length - 1; i >= 0; i--) {
+      const b = boxes[i].box;
+      if (x >= b.minX - pad && x <= b.maxX + pad && y >= b.minY - pad && y <= b.maxY + pad) return boxes[i];
+    }
+    return null;
+  }
+
+  /** Height tag for the hovered point and every point hidden right behind it (same screen spot, e.g. top view). */
+  private setHoverTip(id: string | null): void {
+    let next: { at: Pt2; text: string } | null = null;
+    const p = id ? findPoint(this.scene, id) : null;
+    if (p && this.drawing) {
+      const t = this.transform();
+      const cam = this.getViewCamera();
+      const here = toPx(t, projectPoint(coordsValue(p.coords), cam));
+      const same: { name: string; z: number }[] = [];
+      for (const pr of this.drawing.prims) {
+        if (pr.type !== 'point' || !pr.objectId) continue;
+        const q = findPoint(this.scene, pr.objectId);
+        if (!q) continue;
+        const qp = toPx(t, projectPoint(coordsValue(q.coords), cam));
+        if (Math.hypot(qp[0] - here[0], qp[1] - here[1]) <= 1.5) same.push({ name: q.name, z: coordsValue(q.coords)[2] });
+      }
+      same.sort((a, b) => b.z - a.z);
+      next = { at: here, text: same.map((q) => `${q.name}  z = ${formatNumber(q.z)}`).join('　') };
+    }
+    const cur = this.hoverTip;
+    if (next?.text === cur?.text && next?.at[0] === cur?.at[0] && next?.at[1] === cur?.at[1]) return;
+    this.hoverTip = next;
+    this.dirty = true;
   }
 
   // ---------------------------------------------------------------- rendering
@@ -746,6 +841,7 @@ export class SceneController {
     this.paintToolOverlay(ctx);
     this.paintOverlayItems(ctx, this.measureOverlay, '#e8590c', false);
     this.paintOverlayItems(ctx, this.previewOverlay, '#4c6ef5', true);
+    this.paintHoverTip(ctx);
     const handles = this.handles();
     for (const h of handles) {
       const color = AXIS_COLORS[AXIS_KEYS[h.axis]];
@@ -794,6 +890,23 @@ export class SceneController {
         ctx.fillText(text, x + 8, y + 12.5);
       }
     }
+  }
+
+  private paintHoverTip(ctx: CanvasRenderingContext2D): void {
+    const tip = this.hoverTip;
+    if (!tip || this.drag || this.labelDrag) return;
+    ctx.font = '600 13px system-ui, sans-serif';
+    const w = ctx.measureText(tip.text).width + 16;
+    const x = Math.min(Math.max(tip.at[0] - w / 2, 4), this.width - w - 4);
+    const y = tip.at[1] - 40 < 4 ? tip.at[1] + 16 : tip.at[1] - 40;
+    ctx.fillStyle = 'rgba(29, 35, 43, 0.9)';
+    ctx.beginPath();
+    ctx.roundRect(x, y, w, 24, 6);
+    ctx.fill();
+    ctx.fillStyle = '#ffffff';
+    ctx.textAlign = 'left';
+    ctx.textBaseline = 'middle';
+    ctx.fillText(tip.text, x + 8, y + 12.5);
   }
 
   /** Screen-only drawing of the measurement geometry (see `Overlay`). */

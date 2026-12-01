@@ -13,6 +13,7 @@ import {
   type SolidObj,
   type SolidTemplate,
   type VectorObj,
+  LABEL_OFFSET_LIMIT,
 } from './scene';
 import type { ViewPreset, ViewSettings } from './types';
 
@@ -100,6 +101,10 @@ export function parseProject(text: string): ParseResult {
     const p: PointObj = { id: o.id, kind: 'point', name: o.name, coords: c, color: color(o.color, '#1d232b'), visible: o.visible !== false };
     if (o.guides === true) p.guides = true;
     if (o.hideCoords === true) p.hideCoords = true;
+    if (Array.isArray(o.labelOffset) && o.labelOffset.length === 2 && o.labelOffset.every((n) => typeof n === 'number' && Number.isFinite(n))) {
+      const clamp = (n: number) => Math.max(-LABEL_OFFSET_LIMIT, Math.min(LABEL_OFFSET_LIMIT, n));
+      p.labelOffset = [clamp(o.labelOffset[0] as number), clamp(o.labelOffset[1] as number)];
+    }
     ids.add(o.id);
     pointIds.add(o.id);
     names.add(o.name);

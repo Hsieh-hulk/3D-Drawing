@@ -104,6 +104,7 @@ function RowActions({ obj }: { obj: SceneObject }) {
   return (
     <div className="row-actions">
       {obj.kind === 'point' && <GuidesToggle p={obj} />}
+      {obj.kind === 'point' && obj.labelOffset && <LabelResetButton p={obj} />}
       {obj.kind === 'point' && showCoords && <CoordsToggle p={obj} />}
       {obj.kind === 'solid' && (
         <button
@@ -154,6 +155,24 @@ function RowActions({ obj }: { obj: SceneObject }) {
         </button>
       )}
     </div>
+  );
+}
+
+function LabelResetButton({ p }: { p: PointObj }) {
+  const resetPointLabel = useAppStore((s) => s.resetPointLabel);
+  return (
+    <button
+      type="button"
+      className="icon-btn icon-btn--text"
+      aria-label={`重設點 ${p.name} 的標籤位置`}
+      title="標籤已手動移動，點一下還原自動位置"
+      onClick={(e) => {
+        e.stopPropagation();
+        resetPointLabel(p.id);
+      }}
+    >
+      ↺
+    </button>
   );
 }
 

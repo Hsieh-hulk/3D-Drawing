@@ -351,8 +351,10 @@ export function projectToDrawing(scene: Scene, cam: ViewCamera, opts: ProjectOpt
       sub: view.showPointCoords && !p.hideCoords ? `(${p.coords.map((k) => prettyExpr(k.src)).join(', ')})` : undefined,
       style: 'point',
       color: p.color,
-      offsetPx: [dir[0] * 13, dir[1] * 13],
+      offsetPx: p.labelOffset ?? [dir[0] * 13, dir[1] * 13],
       selected,
+      objectId: p.id,
+      custom: p.labelOffset ? true : undefined,
     };
     prims.push(label);
   }

@@ -111,6 +111,10 @@ interface AppState {
   /** Drag lifecycle: one undo entry per drag, live moves in between. */
   beginDrag: () => void;
   movePointLive: (id: string, pos: Vec3) => void;
+  /** Moves a point's label while it is being dragged (no undo entry of its own; `beginDrag` made one). */
+  setLabelOffsetLive: (id: string, offset: [number, number]) => void;
+  /** Puts a point's label back at its automatic position. */
+  resetPointLabel: (id: string) => void;
   /** Aborts the drag in progress: restores the scene saved by beginDrag (no redo entry). */
   cancelDrag: () => void;
 
@@ -372,6 +376,18 @@ export const useAppStore = create<AppState>((set, get) => {
       if (past.length === 0) return;
       set({ scene: past[past.length - 1], past: past.slice(0, -1) });
     },
+
+    setLabelOffsetLive: (id, offset) =>
+      set((s) => ({
+        scene: { objects: s.scene.objects.map((o) => (o.id === id && o.kind === 'point' ? { ...o, labelOffset: offset } : o)) },
+      })),
+
+    resetPointLabel: (id) =>
+      mapObjects((o) => {
+        if (o.id !== id || o.kind !== 'point' || !o.labelOffset) return o;
+        const { labelOffset: _drop, ...rest } = o;
+        return rest;
+      }),
 
     movePointLive: (id, pos) => {
       const snap = get().view.snap;

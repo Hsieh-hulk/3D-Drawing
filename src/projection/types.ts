@@ -83,6 +83,10 @@ export interface LabelPrim {
   /** Offset of the label centre from `p`, in px (x right, y UP). */
   offsetPx: Pt2;
   selected?: boolean;
+  /** Point labels: the point this label names (lets the viewport pick it up and drag it). */
+  objectId?: string;
+  /** The student placed this label by hand: the layout leaves it where it is and never merges it. */
+  custom?: boolean;
 }
 
 export type Prim = LinePrim | ArrowPrim | TickPrim | PolygonPrim | PointPrim | LabelPrim;
