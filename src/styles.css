@@ -1048,6 +1048,12 @@ body {
   border-radius: 2px;
 }
 
+.icon-btn--text {
+  font-size: 12px;
+  font-weight: 600;
+  letter-spacing: -0.5px;
+}
+
 .icon-btn[aria-pressed='true'] {
   color: var(--accent);
   background: var(--accent-soft);
@@ -1124,6 +1130,14 @@ body {
   color: #fff;
   pointer-events: none;
   white-space: nowrap;
+}
+
+.viewport-toast {
+  transition: opacity 0.6s ease;
+}
+
+.viewport-toast.is-fading {
+  opacity: 0;
 }
 
 .viewport-toast.is-error {

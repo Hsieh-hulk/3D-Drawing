@@ -152,3 +152,20 @@ describe('solid templates', () => {
     expect(r.ok).toBe(false);
   });
 });
+
+describe('per-point coordinate labels', () => {
+  it('hideCoords drops the coordinates of one point while the global switch is on', () => {
+    let scene: Scene = EMPTY_SCENE;
+    for (const c of ['A(1,2,3)', 'B(2,0,0)']) {
+      const r = runCommand(c, scene);
+      if (!r.ok) throw new Error(r.error);
+      scene = r.scene;
+    }
+    scene = { objects: scene.objects.map((o) => (o.kind === 'point' && o.name === 'A' ? { ...o, hideCoords: true } : o)) };
+    const d = projectToDrawing(scene, camera('textbook'), { view: { ...VIEW, showPointCoords: true }, selectedId: null });
+    const subs = new Map(d.prims.flatMap((p) => (p.type === 'label' && p.style === 'point' ? [[p.text, p.sub] as const] : [])));
+    expect(subs.get('A')).toBeUndefined();
+    expect(subs.get('B')).toBe('(2, 0, 0)');
+  });
+});
+

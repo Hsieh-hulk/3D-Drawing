@@ -330,7 +330,7 @@ function pointPlaneDistance(p: Vec3, pl: PlaneInfo): MeasureLine {
   const num = clean(Math.abs(dot(pl.n, p) - pl.d), epsFor(p, pl.base) * den);
   return distanceLine(
     [
-      `d = |ax₀ + by₀ + cz₀ − d| / √(a² + b² + c²)`,
+      `平面 ax + by + cz = k，d = |ax₀ + by₀ + cz₀ − k| / √(a² + b² + c²)`,
       `= |${terms.join(' ') || '0'}| / √(${pl.n.map(sq).join(' + ')})`,
       `= ${formatExact(num)} / ${formatExact(den)}`,
     ],

@@ -99,6 +99,7 @@ export function parseProject(text: string): ParseResult {
     }
     const p: PointObj = { id: o.id, kind: 'point', name: o.name, coords: c, color: color(o.color, '#1d232b'), visible: o.visible !== false };
     if (o.guides === true) p.guides = true;
+    if (o.hideCoords === true) p.hideCoords = true;
     ids.add(o.id);
     pointIds.add(o.id);
     names.add(o.name);

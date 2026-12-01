@@ -87,6 +87,7 @@ interface AppState {
   updatePointCoord: (id: string, axis: 0 | 1 | 2, src: string) => ActionResult;
   renamePoint: (id: string, name: string) => ActionResult;
   updateObject: (id: string, patch: Partial<Pick<SceneObject, 'color' | 'visible'>>) => void;
+  togglePointCoordsHidden: (id: string) => void;
   togglePointGuides: (id: string) => void;
   addSolid: (template: SolidTemplate, params: Record<string, number>) => ActionResult;
   setSegmentInfinite: (id: string, infinite: boolean) => void;
@@ -146,7 +147,7 @@ export const useAppStore = create<AppState>((set, get) => {
   const commit = (scene: Scene, extra: Partial<AppState> = {}) => {
     const { scene: prev, past } = get();
     if (scene === prev) return;
-    set({ scene, past: [...past, prev].slice(-HISTORY_LIMIT), future: [], ...extra });
+    set({ scene, past: [...past, prev].slice(-HISTORY_LIMIT), future: [], toolMessage: null, ...extra });
   };
   /** Applies `fn` to every object; an edit that changes no field (same value picked again) adds no undo step. */
   const mapObjects = (fn: (o: SceneObject) => SceneObject) => {
@@ -180,13 +181,13 @@ export const useAppStore = create<AppState>((set, get) => {
       const { past, future, scene, selectedId } = get();
       if (past.length === 0) return;
       const prev = past[past.length - 1];
-      set({ scene: prev, past: past.slice(0, -1), future: [scene, ...future], selectedId: validSelection(prev, selectedId) });
+      set({ scene: prev, past: past.slice(0, -1), future: [scene, ...future], selectedId: validSelection(prev, selectedId), toolMessage: null });
     },
     redo: () => {
       const { past, future, scene, selectedId } = get();
       if (future.length === 0) return;
       const next = future[0];
-      set({ scene: next, past: [...past, scene], future: future.slice(1), selectedId: validSelection(next, selectedId) });
+      set({ scene: next, past: [...past, scene], future: future.slice(1), selectedId: validSelection(next, selectedId), toolMessage: null });
     },
 
     setPreset: (preset) => set((s) => ({ view: { ...s.view, preset }, viewRequestId: s.viewRequestId + 1 })),
@@ -292,6 +293,8 @@ export const useAppStore = create<AppState>((set, get) => {
 
     updateObject: (id, patch) => mapObjects((o) => (o.id === id ? { ...o, ...patch } : o)),
 
+    togglePointCoordsHidden: (id) =>
+      mapObjects((o) => (o.id === id && o.kind === 'point' ? { ...o, hideCoords: o.hideCoords ? undefined : true } : o)),
     togglePointGuides: (id) => mapObjects((o) => (o.id === id && o.kind === 'point' ? { ...o, guides: !o.guides } : o)),
 
     addSolid: (template, params) => {

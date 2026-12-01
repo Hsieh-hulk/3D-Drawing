@@ -1,3 +1,4 @@
+import { fitPlan, NO_INSETS, type Insets } from './fit';
 import * as THREE from 'three';
 import { OrbitControls } from 'three/examples/jsm/controls/OrbitControls.js';
 import { formatNumber } from '../model/expr';
@@ -232,28 +233,30 @@ export class SceneController {
    * Pans and zooms (keeping the viewing direction) so every given point is on screen with a margin,
    * e.g. to find an object placed far outside the current view.
    */
-  fitTo(points: Vec3[]): void {
+  fitTo(points: Vec3[], insets: Insets = NO_INSETS): void {
     if (points.length === 0 || this.width === 0 || this.height === 0) return;
     this.transition = null;
     const cam = this.getViewCamera();
     const pts = points.map((p) => projectPoint(p, cam));
     const xs = pts.map((p) => p[0]);
     const ys = pts.map((p) => p[1]);
-    const [minX, maxX, minY, maxY] = [Math.min(...xs), Math.max(...xs), Math.min(...ys), Math.max(...ys)];
-    // Pan: move target and camera together so the box centre lands in the middle of the screen.
-    const cx = (minX + maxX) / 2;
-    const cy = (minY + maxY) / 2;
-    const now = this.transform(cam).origin;
-    const shift = new THREE.Vector3(...cam.right).multiplyScalar(cx - now[0]).add(new THREE.Vector3(...cam.up).multiplyScalar(cy - now[1]));
-    this.controls.target.add(shift);
-    this.camera.position.add(shift);
-    // Zoom: the box (at least 2 units) plus ~20% margin fills the smaller screen dimension.
-    const w = Math.max(maxX - minX, 2) * 1.2;
-    const h = Math.max(maxY - minY, 2) * 1.2;
-    const scaleNeeded = Math.min(this.width / w, this.height / h);
+    const box = { minX: Math.min(...xs), maxX: Math.max(...xs), minY: Math.min(...ys), maxY: Math.max(...ys) };
+    // Zoom: the box plus margin fills the part of the screen the floating bars leave free.
+    const { scaleNeeded, offsetPx } = fitPlan(box, this.width, this.height, insets);
     const zoom = (this.camera.zoom * scaleNeeded) / this.pxPerUnit();
     this.camera.zoom = Math.min(MAX_ZOOM, Math.max(MIN_ZOOM, zoom));
     this.camera.updateProjectionMatrix();
+    // Pan (after zooming, so px convert at the final scale): move target and camera together so the box
+    // centre lands in the middle of the free area.
+    const cx = (box.minX + box.maxX) / 2;
+    const cy = (box.minY + box.maxY) / 2;
+    const ppu = this.pxPerUnit();
+    const now = this.transform(cam).origin;
+    const shift = new THREE.Vector3(...cam.right)
+      .multiplyScalar(cx - offsetPx[0] / ppu - now[0])
+      .add(new THREE.Vector3(...cam.up).multiplyScalar(cy + offsetPx[1] / ppu - now[1]));
+    this.controls.target.add(shift);
+    this.camera.position.add(shift);
     this.controls.update();
     this.dirty = true;
   }

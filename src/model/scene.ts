@@ -20,6 +20,8 @@ export interface PointObj extends BaseObj {
   coords: Coords;
   /** Draw dashed guide lines to the xy-plane and the axes (helps read off coordinates). */
   guides?: boolean;
+  /** Leave this point's coordinates out of its label even when point coordinates are shown globally. */
+  hideCoords?: boolean;
 }
 
 export type VectorDef =

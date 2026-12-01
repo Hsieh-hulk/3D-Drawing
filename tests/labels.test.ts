@@ -70,4 +70,19 @@ describe('placeLabels', () => {
     const d = drawing([tick('1', 50, 50), tick('2', 100, 50), tick('3', 150, 50)]);
     expect(placeLabels(measure, d, px, 1).map((o) => o.l.text)).toEqual(['1', '2', '3']);
   });
+
+  it('merges point labels that land on the same screen position into one "E / A" label', () => {
+    // Top view: A–D sit exactly under E–H, so both names would otherwise be drawn on top of each other.
+    const d = drawing([point(100, 100), pointLabel('E', 100, 100), point(100, 100), pointLabel('A', 100, 100), point(300, 100), pointLabel('B', 300, 100)]);
+    const texts = placeLabels(measure, d, px, 1)
+      .filter((o) => o.l.style === 'point')
+      .map((o) => o.l.text);
+    expect(texts).toEqual(['E / A', 'B']);
+  });
+
+  it('does not merge point labels that are merely close', () => {
+    const d = drawing([point(100, 100), pointLabel('A', 100, 100), point(110, 100), pointLabel('B', 110, 100)]);
+    const texts = placeLabels(measure, d, px, 1).map((o) => o.l.text);
+    expect(texts).toEqual(expect.arrayContaining(['A', 'B']));
+  });
 });

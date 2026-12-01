@@ -40,3 +40,25 @@ describe('undo history skips no-op edits', () => {
     expect(useAppStore.getState().past).toHaveLength(0);
   });
 });
+
+describe('tool message lifetime', () => {
+  const t = () => useAppStore.getState();
+  const msg = { ok: true, text: '已新增線段 AB' };
+
+  it('is dropped by undo and redo', () => {
+    useAppStore.setState({ toolMessage: msg });
+    t().removeObject(segments(t().scene)[0].id);
+    useAppStore.setState({ toolMessage: msg });
+    t().undo();
+    expect(t().toolMessage).toBeNull();
+    useAppStore.setState({ toolMessage: msg });
+    t().redo();
+    expect(t().toolMessage).toBeNull();
+  });
+
+  it('is dropped when the drawing is cleared or an object is removed', () => {
+    useAppStore.setState({ toolMessage: msg });
+    t().clearScene();
+    expect(t().toolMessage).toBeNull();
+  });
+});

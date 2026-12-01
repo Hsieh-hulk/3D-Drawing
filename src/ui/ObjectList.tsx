@@ -93,6 +93,7 @@ function RowActions({ obj }: { obj: SceneObject }) {
   const updateObject = useAppStore((s) => s.updateObject);
   const removeObject = useAppStore((s) => s.removeObject);
   const ungroupSolid = useAppStore((s) => s.ungroupSolid);
+  const showCoords = useAppStore((s) => s.view.showPointCoords);
   const name = objectName(scene, obj);
   const locked = !canRemove(scene, obj);
 
@@ -103,6 +104,7 @@ function RowActions({ obj }: { obj: SceneObject }) {
   return (
     <div className="row-actions">
       {obj.kind === 'point' && <GuidesToggle p={obj} />}
+      {obj.kind === 'point' && showCoords && <CoordsToggle p={obj} />}
       {obj.kind === 'solid' && (
         <button
           type="button"
@@ -152,6 +154,25 @@ function RowActions({ obj }: { obj: SceneObject }) {
         </button>
       )}
     </div>
+  );
+}
+
+function CoordsToggle({ p }: { p: PointObj }) {
+  const togglePointCoordsHidden = useAppStore((s) => s.togglePointCoordsHidden);
+  return (
+    <button
+      type="button"
+      className="icon-btn icon-btn--text"
+      aria-label={`${p.hideCoords ? '顯示' : '隱藏'}點 ${p.name} 的座標標示`}
+      aria-pressed={!!p.hideCoords}
+      title={p.hideCoords ? '座標已隱藏，點一下顯示' : '隱藏這個點的座標標示'}
+      onClick={(e) => {
+        e.stopPropagation();
+        togglePointCoordsHidden(p.id);
+      }}
+    >
+      (,)
+    </button>
   );
 }
 

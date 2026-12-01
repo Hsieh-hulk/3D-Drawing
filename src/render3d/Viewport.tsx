@@ -23,6 +23,19 @@ export function Viewport() {
   const finishFace = useAppStore((s) => s.finishFace);
   const cancelFace = useAppStore((s) => s.cancelFace);
 
+  // Success messages fade out on their own (errors stay until the next action replaces them).
+  const [toastFading, setToastFading] = useState(false);
+  useEffect(() => {
+    setToastFading(false);
+    if (!toolMessage?.ok) return;
+    const fade = setTimeout(() => setToastFading(true), 2500);
+    const clear = setTimeout(() => useAppStore.setState({ toolMessage: null }), 3100);
+    return () => {
+      clearTimeout(fade);
+      clearTimeout(clear);
+    };
+  }, [toolMessage]);
+
   useEffect(() => {
     const container = containerRef.current;
     if (!container) return;
@@ -197,7 +210,7 @@ export function Viewport() {
         )}
       </div>
       {drawTool && toolMessage && (
-        <p className={`viewport-toast ${toolMessage.ok ? 'is-ok' : 'is-error'}`} role="status">
+        <p className={`viewport-toast ${toolMessage.ok ? 'is-ok' : 'is-error'}${toastFading ? ' is-fading' : ''}`} role="status">
           {toolMessage.text}
         </p>
       )}

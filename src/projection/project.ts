@@ -348,7 +348,7 @@ export function projectToDrawing(scene: Scene, cam: ViewCamera, opts: ProjectOpt
       type: 'label',
       p: p2,
       text: p.name,
-      sub: view.showPointCoords ? `(${p.coords.map((k) => prettyExpr(k.src)).join(', ')})` : undefined,
+      sub: view.showPointCoords && !p.hideCoords ? `(${p.coords.map((k) => prettyExpr(k.src)).join(', ')})` : undefined,
       style: 'point',
       color: p.color,
       offsetPx: [dir[0] * 13, dir[1] * 13],

@@ -1,3 +1,4 @@
+import { NO_INSETS, type Insets } from '../render3d/fit';
 import { useEffect, useLayoutEffect, useRef, useState, type CSSProperties } from 'react';
 import { createPortal } from 'react-dom';
 import { viewportRegistry } from '../render3d/viewportRegistry';
@@ -91,6 +92,27 @@ export function ViewTools() {
     };
   }, [open]);
 
+  /** Strips of the drawing covered by the floating toolbars and the hint, so fitted objects stay clear of them. */
+  const overlayInsets = (): Insets => {
+    const vp = rootRef.current?.closest('.viewport');
+    if (!vp) return NO_INSETS;
+    const box = vp.getBoundingClientRect();
+    const insets = { ...NO_INSETS };
+    for (const el of vp.querySelectorAll('.viewport-tools, .view-tools, .viewport-hint, .viewport-toast')) {
+      const r = el.getBoundingClientRect();
+      if (r.width === 0 || r.height === 0) continue;
+      const cx = (r.left + r.right) / 2;
+      const cy = (r.top + r.bottom) / 2;
+      // Each bar reserves the edge strip it hugs (nearest edge of the drawing).
+      const d = { top: cy - box.top, bottom: box.bottom - cy, left: cx - box.left, right: box.right - cx };
+      // A horizontal bar reserves the top or bottom strip, a vertical column the left or right one.
+      const candidates: (keyof Insets)[] = r.width >= r.height ? ['top', 'bottom'] : ['left', 'right'];
+      const edge = candidates.reduce((a, k) => (d[k] < d[a] ? k : a));
+      const depth = edge === 'top' ? r.bottom - box.top : edge === 'bottom' ? box.bottom - r.top : edge === 'left' ? r.right - box.left : box.right - r.left;
+      insets[edge] = Math.max(insets[edge], depth + 8);
+    }
+    return insets;
+  };
   const zoom = (f: number) => viewportRegistry.current?.zoomBy(f);
   /** Frames every visible point and vector (objects far outside the view are found again). */
   const fitAll = () => {
@@ -103,7 +125,7 @@ export function ViewTools() {
       if (e) pts.push(e.start, e.end);
     }
     const R = v.axisRange;
-    viewportRegistry.current?.fitTo(pts.length > 0 ? [...pts, [0, 0, 0]] : [[-R, -R, -R], [R, R, R]]);
+    viewportRegistry.current?.fitTo(pts.length > 0 ? [...pts, [0, 0, 0]] : [[-R, -R, -R], [R, R, R]], overlayInsets());
   };
 
   return (
