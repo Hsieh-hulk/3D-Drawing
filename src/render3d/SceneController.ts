@@ -108,6 +108,7 @@ export class SceneController {
   private placeMode = false;
   private drawTool: DrawTool = null;
   private measureOverlay: Overlay[] = [];
+  private previewOverlay: Overlay[] = [];
   private faceDraft: string[] = [];
   private link: LinkState | null = null;
 
@@ -279,6 +280,12 @@ export class SceneController {
   /** Geometry of the current measurement (perpendicular, angle arc, normal arrow, picked objects). */
   setMeasureOverlay(items: Overlay[]): void {
     this.measureOverlay = items;
+    this.dirty = true;
+  }
+
+  /** What the quick-input text would add, drawn faintly (cleared when the text no longer parses). */
+  setPreviewOverlay(items: Overlay[]): void {
+    this.previewOverlay = items;
     this.dirty = true;
   }
 
@@ -737,7 +744,8 @@ export class SceneController {
   /** Screen-only UI on top of the drawing (never exported): axis handles and the live coordinate readout. */
   private paintOverlay(ctx: CanvasRenderingContext2D): void {
     this.paintToolOverlay(ctx);
-    this.paintMeasureOverlay(ctx);
+    this.paintOverlayItems(ctx, this.measureOverlay, '#e8590c', false);
+    this.paintOverlayItems(ctx, this.previewOverlay, '#4c6ef5', true);
     const handles = this.handles();
     for (const h of handles) {
       const color = AXIS_COLORS[AXIS_KEYS[h.axis]];
@@ -789,17 +797,17 @@ export class SceneController {
   }
 
   /** Screen-only drawing of the measurement geometry (see `Overlay`). */
-  private paintMeasureOverlay(ctx: CanvasRenderingContext2D): void {
-    if (this.measureOverlay.length === 0) return;
+  private paintOverlayItems(ctx: CanvasRenderingContext2D, items: Overlay[], color: string, faint: boolean): void {
+    if (items.length === 0) return;
     const cam = this.getViewCamera();
     const t = this.transform(cam);
     const px = (p: Vec3): Pt2 => toPx(t, projectPoint(p, cam));
-    const color = '#e8590c';
     ctx.save();
+    if (faint) ctx.globalAlpha = 0.75;
     ctx.strokeStyle = color;
     ctx.fillStyle = color;
     ctx.lineWidth = 2.2;
-    for (const o of this.measureOverlay) {
+    for (const o of items) {
       if (o.kind === 'segment') {
         const a = px(o.a);
         const b = px(o.b);
@@ -819,7 +827,7 @@ export class SceneController {
           ctx.fill();
         }
       } else if (o.kind === 'polyline') {
-        ctx.setLineDash([]);
+        ctx.setLineDash(faint ? [6, 4] : []);
         ctx.beginPath();
         o.pts.forEach((p, i) => {
           const q = px(p);
@@ -831,7 +839,7 @@ export class SceneController {
         const q = px(o.p);
         ctx.setLineDash([]);
         ctx.beginPath();
-        ctx.arc(q[0], q[1], 5, 0, Math.PI * 2);
+        ctx.arc(q[0], q[1], faint ? 4 : 5, 0, Math.PI * 2);
         ctx.fill();
         ctx.beginPath();
         ctx.arc(q[0], q[1], 9, 0, Math.PI * 2);

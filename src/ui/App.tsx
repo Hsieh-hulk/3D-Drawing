@@ -7,6 +7,7 @@ import { confirmRemove } from './confirmRemove';
 import { DoubleChevronIcon } from './icons';
 import { ObjectPanel } from './ObjectPanel';
 import { Toolbar } from './Toolbar';
+import { clampPanelWidth, parseStoredWidth } from './panelWidth';
 import { ViewTools } from './ViewTools';
 
 /** True when the keyboard is busy with a text field (shortcuts must not steal its keys). */
@@ -58,10 +59,47 @@ export function App() {
       return !o;
     });
 
+  // Dragged panel width (px); null keeps the stylesheet's default.
+  const [panelW, setPanelW] = useState<number | null>(() => {
+    const stored = parseStoredWidth(readStorage('panel.width'));
+    return stored === null ? null : clampPanelWidth(stored, window.innerWidth);
+  });
+  const setWidth = (w: number | null, save = true) => {
+    const next = w === null ? null : clampPanelWidth(w, window.innerWidth);
+    setPanelW(next);
+    if (save) writeStorage('panel.width', next === null ? '' : String(next));
+  };
+  const currentWidth = () => document.querySelector('.panel')?.getBoundingClientRect().width ?? panelW ?? 340;
+  // A saved width must still fit after the window shrinks.
+  useEffect(() => {
+    const onResize = () => setPanelW((w) => (w === null ? w : clampPanelWidth(w, window.innerWidth)));
+    window.addEventListener('resize', onResize);
+    return () => window.removeEventListener('resize', onResize);
+  }, []);
+
+  const dragResize = (e: React.PointerEvent<HTMLDivElement>) => {
+    if (e.button !== 0) return;
+    e.preventDefault();
+    const target = e.currentTarget;
+    target.setPointerCapture(e.pointerId);
+    const startX = e.clientX;
+    const startW = currentWidth();
+    const move = (ev: PointerEvent) => setWidth(startW + ev.clientX - startX, false);
+    const up = (ev: PointerEvent) => {
+      target.removeEventListener('pointermove', move);
+      target.removeEventListener('pointerup', up);
+      target.removeEventListener('pointercancel', up);
+      setWidth(startW + ev.clientX - startX);
+    };
+    target.addEventListener('pointermove', move);
+    target.addEventListener('pointerup', up);
+    target.addEventListener('pointercancel', up);
+  };
+
   return (
     <div className="app">
       <Toolbar />
-      <div className={`workspace${panelOpen ? '' : ' is-panel-closed'}`}>
+      <div className={`workspace${panelOpen ? '' : ' is-panel-closed'}`} style={panelW === null ? undefined : ({ '--panel-w': `${panelW}px` } as React.CSSProperties)}>
         {/* Drawing column: the keyboard sits under the drawing only, so the object panel keeps its full height. */}
         <div className="stage-col">
           <main className="stage">
@@ -82,6 +120,27 @@ export function App() {
           <div className="kbd-dock" id="kbd-dock" />
         </div>
         <ObjectPanel />
+        <div
+          className="panel-resizer"
+          role="separator"
+          aria-orientation="vertical"
+          aria-label="調整輸入區寬度"
+          aria-valuemin={280}
+          aria-valuemax={560}
+          aria-valuenow={Math.round(panelW ?? 340)}
+          tabIndex={0}
+          title="拖曳調整寬度，連點兩下還原"
+          onPointerDown={dragResize}
+          onDoubleClick={() => setWidth(null)}
+          onKeyDown={(e) => {
+            const step = e.shiftKey ? 48 : 16;
+            if (e.key === 'ArrowLeft') setWidth(currentWidth() - step);
+            else if (e.key === 'ArrowRight') setWidth(currentWidth() + step);
+            else if (e.key === 'Home' || e.key === 'Escape') setWidth(null);
+            else return;
+            e.preventDefault();
+          }}
+        />
       </div>
     </div>
   );

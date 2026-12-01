@@ -2,6 +2,7 @@ import { useEffect, useState } from 'react';
 import { canMeasurePair, compareTargets, isMeasurable, measureOwn, measurePair, type Measurable, type MeasureResult } from '../model/measure';
 import { overlayHighlight, overlayOwn, overlayPair, type Overlay } from '../model/measureOverlay';
 import { objectName } from '../model/scene';
+import { splitVectorNames } from './mathText';
 import { viewportRegistry } from '../render3d/viewportRegistry';
 import { useAppStore } from '../store/useAppStore';
 
@@ -14,6 +15,23 @@ function useFigureOverlay(items: Overlay[]) {
     viewportRegistry.current?.setMeasureOverlay(items);
   });
   useEffect(() => () => viewportRegistry.current?.setMeasureOverlay([]), []);
+}
+
+/** One line of working, with vector names drawn with an arrow above them. */
+function MathText({ text }: { text: string }) {
+  return (
+    <>
+      {splitVectorNames(text).map((p, i) =>
+        p.vec ? (
+          <span key={i} className="vec-name">
+            {p.text}
+          </span>
+        ) : (
+          <span key={i}>{p.text}</span>
+        ),
+      )}
+    </>
+  );
 }
 
 function Lines({ r, open }: { r: MeasureResult; open: boolean }) {
@@ -29,7 +47,9 @@ function Lines({ r, open }: { r: MeasureResult; open: boolean }) {
           {open && l.steps.length > 0 && (
             <ol className="measure-steps">
               {l.steps.map((s, i) => (
-                <li key={i}>{s}</li>
+                <li key={i}>
+                  <MathText text={s} />
+                </li>
               ))}
             </ol>
           )}

@@ -31,7 +31,7 @@ describe('measureOwn', () => {
     expect(line(r, '分量').result).toBe('(1, 2, 2)');
     const len = line(r, '長度');
     expect(len.result).toBe('3');
-    expect(len.steps).toContain('|u| = √(1² + 2² + 2²)');
+    expect(len.steps).toContain('|u→| = √(1² + 2² + 2²)');
   });
 
   it('gives a segment’s length as a radical and its direction', () => {
@@ -233,7 +233,7 @@ describe('review fixes', () => {
 
   it('negative factors are bracketed in dot and cross working', () => {
     const s = build('u = (1,-1,0)', 'v = (1,1,1)', 'p = (1,-2,3)', 'q = (-1,0,2)');
-    expect(line(measurePair(s, V(s, 'u'), V(s, 'v')), '內積').steps[0]).toBe('u·v = 1·1 + (-1)·1 + 0·1');
+    expect(line(measurePair(s, V(s, 'u'), V(s, 'v')), '內積').steps[0]).toBe('u→·v→ = 1·1 + (-1)·1 + 0·1');
     const c = line(measurePair(s, V(s, 'p'), V(s, 'q')), '外積').steps[0];
     expect(c).toContain('(-2)·2 − 3·0');
     expect(c).not.toMatch(/·-|− -/);
