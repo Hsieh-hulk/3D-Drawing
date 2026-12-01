@@ -1,3 +1,4 @@
+import type { Overlay } from '../model/measureOverlay';
 import { fitPlan, NO_INSETS, type Insets } from './fit';
 import * as THREE from 'three';
 import { OrbitControls } from 'three/examples/jsm/controls/OrbitControls.js';
@@ -59,7 +60,7 @@ export interface InteractionCallbacks {
   onUserRotate(): void;
 }
 
-export type DrawTool = 'line' | 'face' | null;
+export type DrawTool = 'line' | 'face' | 'measure' | null;
 
 interface LinkState {
   pointerId: number;
@@ -106,6 +107,7 @@ export class SceneController {
   private view: ViewSettings | null = null;
   private placeMode = false;
   private drawTool: DrawTool = null;
+  private measureOverlay: Overlay[] = [];
   private faceDraft: string[] = [];
   private link: LinkState | null = null;
 
@@ -271,6 +273,12 @@ export class SceneController {
   setPlaceMode(on: boolean): void {
     this.placeMode = on;
     this.container.classList.toggle('is-placing', on);
+    this.dirty = true;
+  }
+
+  /** Geometry of the current measurement (perpendicular, angle arc, normal arrow, picked objects). */
+  setMeasureOverlay(items: Overlay[]): void {
+    this.measureOverlay = items;
     this.dirty = true;
   }
 
@@ -624,6 +632,11 @@ export class SceneController {
   };
 
   private handleTap(x: number, y: number, touch: boolean): void {
+    if (this.drawTool === 'measure') {
+      const hit = this.drawing ? hitTest(this.drawing, this.transform(), x, y, touch ? 22 : 12) : null;
+      this.callbacks.onSelect(hit ? hit.id : null);
+      return;
+    }
     if (this.drawTool) return; // taps on empty space do nothing while drawing
     const hit = this.drawing ? hitTest(this.drawing, this.transform(), x, y, touch ? 22 : 12) : null;
     if (hit) {
@@ -724,6 +737,7 @@ export class SceneController {
   /** Screen-only UI on top of the drawing (never exported): axis handles and the live coordinate readout. */
   private paintOverlay(ctx: CanvasRenderingContext2D): void {
     this.paintToolOverlay(ctx);
+    this.paintMeasureOverlay(ctx);
     const handles = this.handles();
     for (const h of handles) {
       const color = AXIS_COLORS[AXIS_KEYS[h.axis]];
@@ -772,6 +786,59 @@ export class SceneController {
         ctx.fillText(text, x + 8, y + 12.5);
       }
     }
+  }
+
+  /** Screen-only drawing of the measurement geometry (see `Overlay`). */
+  private paintMeasureOverlay(ctx: CanvasRenderingContext2D): void {
+    if (this.measureOverlay.length === 0) return;
+    const cam = this.getViewCamera();
+    const t = this.transform(cam);
+    const px = (p: Vec3): Pt2 => toPx(t, projectPoint(p, cam));
+    const color = '#e8590c';
+    ctx.save();
+    ctx.strokeStyle = color;
+    ctx.fillStyle = color;
+    ctx.lineWidth = 2.2;
+    for (const o of this.measureOverlay) {
+      if (o.kind === 'segment') {
+        const a = px(o.a);
+        const b = px(o.b);
+        ctx.setLineDash(o.arrow ? [] : [6, 4]);
+        ctx.beginPath();
+        ctx.moveTo(a[0], a[1]);
+        ctx.lineTo(b[0], b[1]);
+        ctx.stroke();
+        if (o.arrow) {
+          const ang = Math.atan2(b[1] - a[1], b[0] - a[0]);
+          ctx.setLineDash([]);
+          ctx.beginPath();
+          ctx.moveTo(b[0], b[1]);
+          ctx.lineTo(b[0] - 11 * Math.cos(ang - 0.4), b[1] - 11 * Math.sin(ang - 0.4));
+          ctx.lineTo(b[0] - 11 * Math.cos(ang + 0.4), b[1] - 11 * Math.sin(ang + 0.4));
+          ctx.closePath();
+          ctx.fill();
+        }
+      } else if (o.kind === 'polyline') {
+        ctx.setLineDash([]);
+        ctx.beginPath();
+        o.pts.forEach((p, i) => {
+          const q = px(p);
+          if (i === 0) ctx.moveTo(q[0], q[1]);
+          else ctx.lineTo(q[0], q[1]);
+        });
+        ctx.stroke();
+      } else {
+        const q = px(o.p);
+        ctx.setLineDash([]);
+        ctx.beginPath();
+        ctx.arc(q[0], q[1], 5, 0, Math.PI * 2);
+        ctx.fill();
+        ctx.beginPath();
+        ctx.arc(q[0], q[1], 9, 0, Math.PI * 2);
+        ctx.stroke();
+      }
+    }
+    ctx.restore();
   }
 
   /** Live preview of the drawing tools: the line being dragged and the face being outlined. */

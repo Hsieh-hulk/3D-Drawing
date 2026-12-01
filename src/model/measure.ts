@@ -216,6 +216,9 @@ const PARTNERS: Record<Measurable['kind'], Measurable['kind'][]> = {
   plane: ['plane', 'point'],
 };
 
+/** True when `measurePair` has something to say about these two kinds of object. */
+export const canMeasurePair = (a: Measurable, b: Measurable): boolean => PARTNERS[a.kind].includes(b.kind);
+
 /** Objects `o` can be compared with, in list order, without `o` itself. */
 export function compareTargets(scene: Scene, o: Measurable): MeasureTarget[] {
   const kinds = PARTNERS[o.kind];
@@ -224,7 +227,7 @@ export function compareTargets(scene: Scene, o: Measurable): MeasureTarget[] {
     .map((x) => ({ id: x.id, label: objectName(scene, x) }));
 }
 
-interface LineGeo {
+export interface LineGeo {
   p: Vec3;
   u: Vec3;
   /** First endpoint's name, e.g. "A". */
@@ -235,9 +238,9 @@ interface LineGeo {
   note?: string;
 }
 
-type Geo<T> = { ok: true; value: T } | { ok: false; notice: string };
+export type Geo<T> = { ok: true; value: T } | { ok: false; notice: string };
 
-function lineGeo(scene: Scene, sg: SegmentObj): Geo<LineGeo> {
+export function lineGeo(scene: Scene, sg: SegmentObj): Geo<LineGeo> {
   const e = segmentEndpoints(scene, sg);
   if (!e) return { ok: false, notice: NOTICE.missing };
   const u = sub(e.end, e.start);
@@ -247,13 +250,13 @@ function lineGeo(scene: Scene, sg: SegmentObj): Geo<LineGeo> {
   return { ok: true, value: { p: e.start, u, a: findPoint(scene, sg.a)?.name ?? '?', dir: `${label}→`, note } };
 }
 
-function planeGeo(scene: Scene, pl: PlaneObj): Geo<PlaneInfo> {
+export function planeGeo(scene: Scene, pl: PlaneObj): Geo<PlaneInfo> {
   const info = planeInfo(scene, pl);
   if (!info) return { ok: false, notice: pl.pointIds.some((id) => !findPoint(scene, id)) ? NOTICE.missing : NOTICE.collinear };
   return { ok: true, value: info };
 }
 
-function vectorGeo(scene: Scene, v: VectorObj): Geo<{ u: Vec3; name: string }> {
+export function vectorGeo(scene: Scene, v: VectorObj): Geo<{ u: Vec3; name: string }> {
   const u = vectorComponents(scene, v);
   if (!u) return { ok: false, notice: NOTICE.missing };
   if (length(u) <= epsFor(u)) return { ok: false, notice: NOTICE.zeroVector };

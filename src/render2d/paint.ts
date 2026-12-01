@@ -70,7 +70,7 @@ const LABEL_FONTS: Record<LabelPrim['style'], Omit<FontSpec, 'size'> & { size: n
   vector: { family: SERIF, generic: 'serif', size: 18, italic: true, weight: 600 },
   axis: { family: SERIF, generic: 'serif', size: 20, italic: true, weight: 600 },
   origin: { family: SERIF, generic: 'serif', size: 16, italic: true, weight: 400 },
-  tick: { family: SANS, generic: 'sans', size: 11, italic: false, weight: 400 },
+  tick: { family: SANS, generic: 'sans', size: 13, italic: false, weight: 400 },
 };
 
 export function labelFont(style: LabelPrim['style'], fontScale: number): FontSpec {

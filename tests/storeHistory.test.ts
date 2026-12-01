@@ -62,3 +62,29 @@ describe('tool message lifetime', () => {
     expect(t().toolMessage).toBeNull();
   });
 });
+
+describe('measure tool picks', () => {
+  const t = () => useAppStore.getState();
+  const ids = () => t().scene.objects.filter((o) => o.kind === 'point').map((o) => o.id);
+
+  it('keeps up to two picks and starts over on a third', () => {
+    useAppStore.setState({ drawTool: 'measure', measureIds: [] });
+    const [a, b] = ids();
+    const seg = t().scene.objects.find((o) => o.kind === 'segment')!.id;
+    t().pickMeasure(a);
+    t().pickMeasure(a); // same object twice is ignored
+    t().pickMeasure(b);
+    expect(t().measureIds).toEqual([a, b]);
+    t().pickMeasure(seg);
+    expect(t().measureIds).toEqual([seg]);
+    t().pickMeasure(null);
+    expect(t().measureIds).toEqual([]);
+  });
+
+  it('leaving the tool clears the picks', () => {
+    useAppStore.setState({ drawTool: 'measure', measureIds: [ids()[0]] });
+    t().setDrawTool('measure'); // toggles it off
+    expect(t().drawTool).toBeNull();
+    expect(t().measureIds).toEqual([]);
+  });
+});

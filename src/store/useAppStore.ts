@@ -2,6 +2,7 @@ import { create } from 'zustand';
 import { DEFAULT_EXPORT_OPTIONS, type ExportOptions } from '../export/frame';
 import { addPlane, addSegment, runCommand } from '../model/commands';
 import { evaluate, formatNumber, normalizeInput, parseEquation, toExactText } from '../model/expr';
+import { isMeasurable } from '../model/measure';
 import { parseProject } from '../model/project';
 import {
   EMPTY_SCENE,
@@ -24,7 +25,7 @@ import type { Vec3, ViewPreset, ViewSettings } from '../model/types';
 import { clampRotateSpeed, loadAutosave, loadAutosaveChecked, loadRotateSpeed, startAutosave, type StorageStatus } from './persistence';
 
 /** Drawing tools in the 3D view: drag point→point to connect, or tap points to outline a face. */
-export type DrawTool = 'line' | 'face' | null;
+export type DrawTool = 'line' | 'face' | 'measure' | null;
 
 export type ActionResult = { ok: true; message?: string } | { ok: false; error: string };
 
@@ -54,6 +55,8 @@ interface AppState {
   faceDraft: string[];
   /** Feedback of the last drawing-tool action, shown on the viewport. */
   toolMessage: { ok: boolean; text: string } | null;
+  /** Objects picked in the measure tool (at most two, oldest first). */
+  measureIds: string[];
 
   /** Undo stack (older scenes) and redo stack. Scenes are immutable, so snapshots are cheap. */
   past: Scene[];
@@ -100,6 +103,8 @@ interface AppState {
   ungroupSolid: (id: string) => void;
   clearScene: () => void;
   select: (id: string | null) => void;
+  /** A tap in the measure tool: picks `id` (a third pick starts over); null clears the picks. */
+  pickMeasure: (id: string | null) => void;
 
   /** Adds a point at a 3D position (tap in place mode) and selects it. */
   addPointAt: (pos: Vec3) => void;
@@ -174,6 +179,7 @@ export const useAppStore = create<AppState>((set, get) => {
     drawTool: null,
     faceDraft: [],
     toolMessage: null,
+    measureIds: [],
     past: [],
     future: [],
 
@@ -198,7 +204,7 @@ export const useAppStore = create<AppState>((set, get) => {
     toggleHiddenLines: () => set((s) => ({ view: { ...s.view, showHiddenLines: !s.view.showHiddenLines } })),
     setSnap: (snap) => set((s) => ({ view: { ...s.view, snap } })),
     setRotateSpeed: (speed) => set({ rotateSpeed: clampRotateSpeed(speed) }),
-    togglePlaceMode: () => set((s) => ({ placeMode: !s.placeMode, drawTool: null, faceDraft: [], toolMessage: null })),
+    togglePlaceMode: () => set((s) => ({ placeMode: !s.placeMode, drawTool: null, faceDraft: [], toolMessage: null, measureIds: [] })),
 
     setDrawTool: (tool) =>
       set((s) => ({
@@ -206,8 +212,17 @@ export const useAppStore = create<AppState>((set, get) => {
         placeMode: false,
         faceDraft: [],
         toolMessage: null,
+        measureIds: [],
         selectedId: null,
       })),
+
+    pickMeasure: (id) =>
+      set(({ scene, measureIds }) => {
+        if (id === null) return { measureIds: [] };
+        const o = scene.objects.find((x) => x.id === id);
+        if (!o || !isMeasurable(o) || measureIds.includes(id)) return {};
+        return { measureIds: measureIds.length >= 2 ? [id] : [...measureIds, id] };
+      }),
 
     connectPoints: (aId, bId) => {
       const scene = get().scene;

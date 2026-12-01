@@ -92,24 +92,25 @@ export function ViewTools() {
     };
   }, [open]);
 
-  /** Strips of the drawing covered by the floating toolbars and the hint, so fitted objects stay clear of them. */
+  /**
+   * Strips of the drawing covered by the floating buttons, toolbars and the hint, so fitted objects stay clear
+   * of them. Each element reserves the thinnest edge strip that reaches it.
+   */
   const overlayInsets = (): Insets => {
-    const vp = rootRef.current?.closest('.viewport');
+    const vp = document.querySelector('.viewport');
     if (!vp) return NO_INSETS;
     const box = vp.getBoundingClientRect();
     const insets = { ...NO_INSETS };
-    for (const el of vp.querySelectorAll('.viewport-tools, .view-tools, .viewport-hint, .viewport-toast')) {
+    const els = [
+      ...vp.querySelectorAll('.viewport-tools > *, .viewport-hint, .viewport-toast, .measure-tool'),
+      ...(rootRef.current?.querySelectorAll('button') ?? []),
+    ];
+    for (const el of els) {
       const r = el.getBoundingClientRect();
       if (r.width === 0 || r.height === 0) continue;
-      const cx = (r.left + r.right) / 2;
-      const cy = (r.top + r.bottom) / 2;
-      // Each bar reserves the edge strip it hugs (nearest edge of the drawing).
-      const d = { top: cy - box.top, bottom: box.bottom - cy, left: cx - box.left, right: box.right - cx };
-      // A horizontal bar reserves the top or bottom strip, a vertical column the left or right one.
-      const candidates: (keyof Insets)[] = r.width >= r.height ? ['top', 'bottom'] : ['left', 'right'];
-      const edge = candidates.reduce((a, k) => (d[k] < d[a] ? k : a));
-      const depth = edge === 'top' ? r.bottom - box.top : edge === 'bottom' ? box.bottom - r.top : edge === 'left' ? r.right - box.left : box.right - r.left;
-      insets[edge] = Math.max(insets[edge], depth + 8);
+      const depth: Insets = { top: r.bottom - box.top, bottom: box.bottom - r.top, left: r.right - box.left, right: box.right - r.left };
+      const edge = (Object.keys(depth) as (keyof Insets)[]).reduce((a, k) => (depth[k] < depth[a] ? k : a));
+      insets[edge] = Math.max(insets[edge], depth[edge] + 8);
     }
     return insets;
   };
