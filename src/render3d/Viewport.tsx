@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState } from 'react';
 import { useAppStore } from '../store/useAppStore';
 import { isTouchPrimary } from '../ui/device';
+import { MeasureTool } from '../ui/MeasureCard';
 import { SceneController } from './SceneController';
 import { viewportRegistry } from './viewportRegistry';
 
@@ -23,6 +24,19 @@ export function Viewport() {
   const finishFace = useAppStore((s) => s.finishFace);
   const cancelFace = useAppStore((s) => s.cancelFace);
 
+  // Success messages fade out on their own (errors stay until the next action replaces them).
+  const [toastFading, setToastFading] = useState(false);
+  useEffect(() => {
+    setToastFading(false);
+    if (!toolMessage?.ok) return;
+    const fade = setTimeout(() => setToastFading(true), 2500);
+    const clear = setTimeout(() => useAppStore.setState({ toolMessage: null }), 3100);
+    return () => {
+      clearTimeout(fade);
+      clearTimeout(clear);
+    };
+  }, [toolMessage]);
+
   useEffect(() => {
     const container = containerRef.current;
     if (!container) return;
@@ -30,7 +44,7 @@ export function Viewport() {
     let controller: SceneController;
     try {
       controller = new SceneController(container, {
-        onSelect: (id) => store().select(id),
+        onSelect: (id) => (store().drawTool === 'measure' ? store().pickMeasure(id) : store().select(id)),
         onDragStart: () => store().beginDrag(),
         onDragMove: (id, pos) => store().movePointLive(id, pos),
         onDragCancel: () => store().cancelDrag(),
@@ -116,7 +130,9 @@ export function Viewport() {
   }, [drawTool]);
 
   const hint =
-    drawTool === 'line'
+    drawTool === 'measure'
+      ? '點選物件來量測：點一個看它的數值，再點第二個比較・Esc 離開'
+      : drawTool === 'line'
       ? '從一個點拖到另一個點就會連成線段・拖曳空白處旋轉'
       : drawTool === 'face'
         ? '依序點選平面的頂點，再點第一個點或按「完成」・Esc 取消'
@@ -185,6 +201,15 @@ export function Viewport() {
         >
           ▱ 建面
         </button>
+        <button
+          type="button"
+          className={`btn place-btn${drawTool === 'measure' ? ' is-on' : ''}`}
+          aria-pressed={drawTool === 'measure'}
+          onClick={() => setDrawTool('measure')}
+          title="開啟後，直接在圖上點選物件量測距離與夾角"
+        >
+          ↔ 量測
+        </button>
         {drawTool === 'face' && faceDraft.length > 0 && (
           <>
             <button type="button" className="btn place-btn" onClick={() => finishFace()} disabled={faceDraft.length < 3}>
@@ -196,8 +221,9 @@ export function Viewport() {
           </>
         )}
       </div>
-      {drawTool && toolMessage && (
-        <p className={`viewport-toast ${toolMessage.ok ? 'is-ok' : 'is-error'}`} role="status">
+      {drawTool === 'measure' && <MeasureTool />}
+      {drawTool && drawTool !== 'measure' && toolMessage && (
+        <p className={`viewport-toast ${toolMessage.ok ? 'is-ok' : 'is-error'}${toastFading ? ' is-fading' : ''}`} role="status">
           {toolMessage.text}
         </p>
       )}

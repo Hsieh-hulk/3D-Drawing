@@ -249,7 +249,7 @@ export function projectToDrawing(scene: Scene, cam: ViewCamera, opts: ProjectOpt
           const p = P(scale(dir, i));
           prims.push({ type: 'tick', p, across, color });
           if (view.showTickLabels) {
-            prims.push({ type: 'label', p, text: String(i), style: 'tick', color: '#7a838d', offsetPx: [across[0] * 11, across[1] * 11] });
+            prims.push({ type: 'label', p, text: String(i), style: 'tick', color: '#4f5b66', offsetPx: [across[0] * 11, across[1] * 11] });
           }
         }
       }
@@ -348,7 +348,7 @@ export function projectToDrawing(scene: Scene, cam: ViewCamera, opts: ProjectOpt
       type: 'label',
       p: p2,
       text: p.name,
-      sub: view.showPointCoords ? `(${p.coords.map((k) => prettyExpr(k.src)).join(', ')})` : undefined,
+      sub: view.showPointCoords && !p.hideCoords ? `(${p.coords.map((k) => prettyExpr(k.src)).join(', ')})` : undefined,
       style: 'point',
       color: p.color,
       offsetPx: [dir[0] * 13, dir[1] * 13],
@@ -366,7 +366,7 @@ const AUTO_TIP_INSET_PX = 34;
 const AUTO_TIP_BOTTOM_EXTRA_PX = 30;
 const MIN_TICK_MARK_GAP_PX = 8;
 const MIN_GRID_GAP_PX = 10;
-const TICK_LABEL_HEIGHT_PX = 14;
+const TICK_LABEL_HEIGHT_PX = 16;
 const AXIS_NAMES = ['x', 'y', 'z'] as const;
 
 /**
@@ -495,7 +495,7 @@ export function projectAutoAxes(cam: ViewCamera, view: ViewSettings, occluders: 
           const text = formatTick(v, step);
           const offsetPx: Pt2 = [across[0] * 11, across[1] * 11];
           tickLabels.push({
-            label: { type: 'label', p, text, style: 'tick', color: '#7a838d', offsetPx },
+            label: { type: 'label', p, text, style: 'tick', color: '#4f5b66', offsetPx },
             box: boxAt(p, offsetPx, tickLabelWidthPx(text), TICK_LABEL_HEIGHT_PX),
           });
         }

@@ -135,7 +135,7 @@ export function xyPlaneRange(cam: ViewCamera, rect: Bounds): { x: [number, numbe
   return { x: [Math.min(...xs), Math.max(...xs)], y: [Math.min(...ys), Math.max(...ys)] };
 }
 
-/** Rough width in px of a tick label in the 11px sans tick font. */
+/** Rough width in px of a tick label in the 13px sans tick font. */
 export function tickLabelWidthPx(text: string): number {
-  return text.length * 6.4 + 4;
+  return text.length * 7.6 + 4;
 }

@@ -160,7 +160,7 @@ export function measureOwn(scene: Scene, o: Measurable): MeasureResult {
       if (!v) return { lines: [], notice: NOTICE.missing };
       const name = vectorLabel(scene, o);
       return {
-        lines: [{ label: '分量', result: formatVec(v), steps: [] }, lengthLine(`|${name}|`, v)],
+        lines: [{ label: '分量', result: formatVec(v), steps: [] }, lengthLine(`|${name}→|`, v)],
       };
     }
     case 'segment': {
@@ -189,7 +189,7 @@ export function measureOwn(scene: Scene, o: Measurable): MeasureResult {
         {
           label: '法向量',
           result: `(${info.n.map(fmtCoef).join(', ')})`,
-          steps: [`n = ${t[0]}${t[1]}→ × ${t[0]}${t[2]}→，化簡為 (${info.n.map(fmtCoef).join(', ')})`],
+          steps: [`n→ = ${t[0]}${t[1]}→ × ${t[0]}${t[2]}→，化簡為 (${info.n.map(fmtCoef).join(', ')})`],
         },
         {
           label: '方程式',
@@ -216,6 +216,9 @@ const PARTNERS: Record<Measurable['kind'], Measurable['kind'][]> = {
   plane: ['plane', 'point'],
 };
 
+/** True when `measurePair` has something to say about these two kinds of object. */
+export const canMeasurePair = (a: Measurable, b: Measurable): boolean => PARTNERS[a.kind].includes(b.kind);
+
 /** Objects `o` can be compared with, in list order, without `o` itself. */
 export function compareTargets(scene: Scene, o: Measurable): MeasureTarget[] {
   const kinds = PARTNERS[o.kind];
@@ -224,7 +227,7 @@ export function compareTargets(scene: Scene, o: Measurable): MeasureTarget[] {
     .map((x) => ({ id: x.id, label: objectName(scene, x) }));
 }
 
-interface LineGeo {
+export interface LineGeo {
   p: Vec3;
   u: Vec3;
   /** First endpoint's name, e.g. "A". */
@@ -235,9 +238,9 @@ interface LineGeo {
   note?: string;
 }
 
-type Geo<T> = { ok: true; value: T } | { ok: false; notice: string };
+export type Geo<T> = { ok: true; value: T } | { ok: false; notice: string };
 
-function lineGeo(scene: Scene, sg: SegmentObj): Geo<LineGeo> {
+export function lineGeo(scene: Scene, sg: SegmentObj): Geo<LineGeo> {
   const e = segmentEndpoints(scene, sg);
   if (!e) return { ok: false, notice: NOTICE.missing };
   const u = sub(e.end, e.start);
@@ -247,17 +250,17 @@ function lineGeo(scene: Scene, sg: SegmentObj): Geo<LineGeo> {
   return { ok: true, value: { p: e.start, u, a: findPoint(scene, sg.a)?.name ?? '?', dir: `${label}→`, note } };
 }
 
-function planeGeo(scene: Scene, pl: PlaneObj): Geo<PlaneInfo> {
+export function planeGeo(scene: Scene, pl: PlaneObj): Geo<PlaneInfo> {
   const info = planeInfo(scene, pl);
   if (!info) return { ok: false, notice: pl.pointIds.some((id) => !findPoint(scene, id)) ? NOTICE.missing : NOTICE.collinear };
   return { ok: true, value: info };
 }
 
-function vectorGeo(scene: Scene, v: VectorObj): Geo<{ u: Vec3; name: string }> {
+export function vectorGeo(scene: Scene, v: VectorObj): Geo<{ u: Vec3; name: string }> {
   const u = vectorComponents(scene, v);
   if (!u) return { ok: false, notice: NOTICE.missing };
   if (length(u) <= epsFor(u)) return { ok: false, notice: NOTICE.zeroVector };
-  return { ok: true, value: { u, name: vectorLabel(scene, v) } };
+  return { ok: true, value: { u, name: `${vectorLabel(scene, v)}→` } };
 }
 
 /** A tiny result (rounding noise) reads as 0, never "-0" or 1e-17. */
@@ -330,7 +333,7 @@ function pointPlaneDistance(p: Vec3, pl: PlaneInfo): MeasureLine {
   const num = clean(Math.abs(dot(pl.n, p) - pl.d), epsFor(p, pl.base) * den);
   return distanceLine(
     [
-      `d = |ax₀ + by₀ + cz₀ − d| / √(a² + b² + c²)`,
+      `平面 ax + by + cz = k，d = |ax₀ + by₀ + cz₀ − k| / √(a² + b² + c²)`,
       `= |${terms.join(' ') || '0'}| / √(${pl.n.map(sq).join(' + ')})`,
       `= ${formatExact(num)} / ${formatExact(den)}`,
     ],
@@ -385,7 +388,7 @@ export function measurePair(scene: Scene, a: Measurable, b: Measurable): Measure
     }
     if (b.kind === 'plane') {
       const gb = planeGeo(scene, b);
-      return gb.ok ? { lines: [angleLine(u, gb.value.n, 'sin', [name, 'n'])] } : fail(gb);
+      return gb.ok ? { lines: [angleLine(u, gb.value.n, 'sin', [name, 'n→'])] } : fail(gb);
     }
   }
 
@@ -446,7 +449,7 @@ function linePlane(l: LineGeo, pl: PlaneInfo): MeasureResult {
     const inPlane = d.result === '0';
     return { lines: [relation(inPlane ? '在平面上' : '平行', [`${l.dir} · n = 0，直線與平面平行`]), d] };
   }
-  return { lines: [angleLine(l.u, pl.n, 'sin', [l.dir, 'n'])] };
+  return { lines: [angleLine(l.u, pl.n, 'sin', [l.dir, 'n→'])] };
 }
 
 function planePlane(p1: PlaneInfo, p2: PlaneInfo): MeasureResult {
@@ -454,5 +457,5 @@ function planePlane(p1: PlaneInfo, p2: PlaneInfo): MeasureResult {
     const d = pointPlaneDistance(p2.base, p1);
     return { lines: [relation(d.result === '0' ? '重合' : '平行', ['n₁ × n₂ = 0，法向量平行']), d] };
   }
-  return { lines: [angleLine(p1.n, p2.n, 'line', ['n₁', 'n₂'])] };
+  return { lines: [angleLine(p1.n, p2.n, 'line', ['n₁→', 'n₂→'])] };
 }

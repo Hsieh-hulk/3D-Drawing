@@ -70,7 +70,7 @@ const LABEL_FONTS: Record<LabelPrim['style'], Omit<FontSpec, 'size'> & { size: n
   vector: { family: SERIF, generic: 'serif', size: 18, italic: true, weight: 600 },
   axis: { family: SERIF, generic: 'serif', size: 20, italic: true, weight: 600 },
   origin: { family: SERIF, generic: 'serif', size: 16, italic: true, weight: 400 },
-  tick: { family: SANS, generic: 'sans', size: 11, italic: false, weight: 400 },
+  tick: { family: SANS, generic: 'sans', size: 13, italic: false, weight: 400 },
 };
 
 export function labelFont(style: LabelPrim['style'], fontScale: number): FontSpec {
@@ -271,6 +271,30 @@ function insideHull(hull: Pt2[], q: Pt2): boolean {
   return true;
 }
 
+/** Point labels closer than this (px) are the same spot on screen, e.g. A under E in a top view. */
+const COINCIDENT_PX = 1.5;
+
+/** Point labels sharing a screen position become one "E / A" label (first label's offset), in drawing order. */
+function mergeCoincidentPointLabels(labels: LabelPrim[], px: (q: Pt2) => Pt2): LabelPrim[] {
+  const out: LabelPrim[] = [];
+  const anchors: Pt2[] = [];
+  for (const l of labels) {
+    if (l.style !== 'point') {
+      out.push(l);
+      continue;
+    }
+    const at = px(l.p);
+    const i = out.findIndex((q, k) => q.style === 'point' && Math.hypot(anchors[k][0] - at[0], anchors[k][1] - at[1]) < COINCIDENT_PX);
+    if (i >= 0) {
+      if (!out[i].text.split(' / ').includes(l.text)) out[i] = { ...out[i], text: `${out[i].text} / ${l.text}` };
+    } else {
+      out.push(l);
+    }
+    anchors[i >= 0 ? i : out.length - 1] = i >= 0 ? anchors[i] : at;
+  }
+  return out;
+}
+
 /**
  * Light label layout so dense figures stay readable:
  * - point labels try a few positions around their point, avoiding other labels, other points and the axes
@@ -280,7 +304,10 @@ function insideHull(hull: Pt2[], q: Pt2): boolean {
  * - tick numbers inside a solid (the hull of its edges) are dropped so they never read as part of it.
  */
 export function placeLabels(measure: Painter['measure'], drawing: Drawing, px: (q: Pt2) => Pt2, fs: number): { l: LabelPrim; at: Pt2 }[] {
-  const labels = drawing.prims.filter((q): q is LabelPrim => q.type === 'label');
+  const labels = mergeCoincidentPointLabels(
+    drawing.prims.filter((q): q is LabelPrim => q.type === 'label'),
+    px,
+  );
   const pointPx = drawing.prims.filter((q): q is PointPrim => q.type === 'point').map((q) => px(q.p));
   const dots: Box[] = pointPx.map(([x, y]) => ({ minX: x - 5, maxX: x + 5, minY: y - 5, maxY: y + 5 }));
   const axes = drawing.prims

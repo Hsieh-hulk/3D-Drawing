@@ -1,3 +1,4 @@
+import { NO_INSETS, type Insets } from '../render3d/fit';
 import { useEffect, useLayoutEffect, useRef, useState, type CSSProperties } from 'react';
 import { createPortal } from 'react-dom';
 import { viewportRegistry } from '../render3d/viewportRegistry';
@@ -91,6 +92,30 @@ export function ViewTools() {
     };
   }, [open]);
 
+  /**
+   * Strips of the drawing covered by the floating buttons, toolbars and the hint, so fitted objects stay clear
+   * of them. Each element reserves the thinnest edge strip that reaches it.
+   */
+  const overlayInsets = (): Insets => {
+    const vp = document.querySelector('.viewport');
+    if (!vp) return NO_INSETS;
+    const box = vp.getBoundingClientRect();
+    const insets = { ...NO_INSETS };
+    const els = [
+      ...vp.querySelectorAll('.viewport-tools > *, .viewport-hint, .viewport-toast, .measure-tool'),
+      ...(rootRef.current?.querySelectorAll('button') ?? []),
+    ];
+    for (const el of els) {
+      const r = el.getBoundingClientRect();
+      if (r.width === 0 || r.height === 0) continue;
+      const depth: Insets = { top: r.bottom - box.top, bottom: box.bottom - r.top, left: r.right - box.left, right: box.right - r.left };
+      const edge = (Object.keys(depth) as (keyof Insets)[]).reduce((a, k) => (depth[k] < depth[a] ? k : a));
+      insets[edge] = Math.max(insets[edge], depth[edge] + 8);
+    }
+    return insets;
+  };
+  /** Room for point labels around the outermost points: name only, or name plus "(x, y, z)" text. */
+  const labelPad = (withCoords: boolean) => (withCoords ? { x: 80, y: 30 } : { x: 28, y: 24 });
   const zoom = (f: number) => viewportRegistry.current?.zoomBy(f);
   /** Frames every visible point and vector (objects far outside the view are found again). */
   const fitAll = () => {
@@ -103,7 +128,7 @@ export function ViewTools() {
       if (e) pts.push(e.start, e.end);
     }
     const R = v.axisRange;
-    viewportRegistry.current?.fitTo(pts.length > 0 ? [...pts, [0, 0, 0]] : [[-R, -R, -R], [R, R, R]]);
+    viewportRegistry.current?.fitTo(pts.length > 0 ? [...pts, [0, 0, 0]] : [[-R, -R, -R], [R, R, R]], overlayInsets(), labelPad(v.showPointCoords));
   };
 
   return (

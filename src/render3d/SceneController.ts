@@ -1,3 +1,5 @@
+import type { Overlay } from '../model/measureOverlay';
+import { fitPlan, NO_INSETS, type Insets } from './fit';
 import * as THREE from 'three';
 import { OrbitControls } from 'three/examples/jsm/controls/OrbitControls.js';
 import { formatNumber } from '../model/expr';
@@ -58,7 +60,7 @@ export interface InteractionCallbacks {
   onUserRotate(): void;
 }
 
-export type DrawTool = 'line' | 'face' | null;
+export type DrawTool = 'line' | 'face' | 'measure' | null;
 
 interface LinkState {
   pointerId: number;
@@ -105,6 +107,8 @@ export class SceneController {
   private view: ViewSettings | null = null;
   private placeMode = false;
   private drawTool: DrawTool = null;
+  private measureOverlay: Overlay[] = [];
+  private previewOverlay: Overlay[] = [];
   private faceDraft: string[] = [];
   private link: LinkState | null = null;
 
@@ -232,28 +236,30 @@ export class SceneController {
    * Pans and zooms (keeping the viewing direction) so every given point is on screen with a margin,
    * e.g. to find an object placed far outside the current view.
    */
-  fitTo(points: Vec3[]): void {
+  fitTo(points: Vec3[], insets: Insets = NO_INSETS, pad = { x: 0, y: 0 }): void {
     if (points.length === 0 || this.width === 0 || this.height === 0) return;
     this.transition = null;
     const cam = this.getViewCamera();
     const pts = points.map((p) => projectPoint(p, cam));
     const xs = pts.map((p) => p[0]);
     const ys = pts.map((p) => p[1]);
-    const [minX, maxX, minY, maxY] = [Math.min(...xs), Math.max(...xs), Math.min(...ys), Math.max(...ys)];
-    // Pan: move target and camera together so the box centre lands in the middle of the screen.
-    const cx = (minX + maxX) / 2;
-    const cy = (minY + maxY) / 2;
-    const now = this.transform(cam).origin;
-    const shift = new THREE.Vector3(...cam.right).multiplyScalar(cx - now[0]).add(new THREE.Vector3(...cam.up).multiplyScalar(cy - now[1]));
-    this.controls.target.add(shift);
-    this.camera.position.add(shift);
-    // Zoom: the box (at least 2 units) plus ~20% margin fills the smaller screen dimension.
-    const w = Math.max(maxX - minX, 2) * 1.2;
-    const h = Math.max(maxY - minY, 2) * 1.2;
-    const scaleNeeded = Math.min(this.width / w, this.height / h);
+    const box = { minX: Math.min(...xs), maxX: Math.max(...xs), minY: Math.min(...ys), maxY: Math.max(...ys) };
+    // Zoom: the box plus margin fills the part of the screen the floating bars leave free.
+    const { scaleNeeded, offsetPx } = fitPlan(box, this.width, this.height, insets, pad);
     const zoom = (this.camera.zoom * scaleNeeded) / this.pxPerUnit();
     this.camera.zoom = Math.min(MAX_ZOOM, Math.max(MIN_ZOOM, zoom));
     this.camera.updateProjectionMatrix();
+    // Pan (after zooming, so px convert at the final scale): move target and camera together so the box
+    // centre lands in the middle of the free area.
+    const cx = (box.minX + box.maxX) / 2;
+    const cy = (box.minY + box.maxY) / 2;
+    const ppu = this.pxPerUnit();
+    const now = this.transform(cam).origin;
+    const shift = new THREE.Vector3(...cam.right)
+      .multiplyScalar(cx - offsetPx[0] / ppu - now[0])
+      .add(new THREE.Vector3(...cam.up).multiplyScalar(cy + offsetPx[1] / ppu - now[1]));
+    this.controls.target.add(shift);
+    this.camera.position.add(shift);
     this.controls.update();
     this.dirty = true;
   }
@@ -268,6 +274,18 @@ export class SceneController {
   setPlaceMode(on: boolean): void {
     this.placeMode = on;
     this.container.classList.toggle('is-placing', on);
+    this.dirty = true;
+  }
+
+  /** Geometry of the current measurement (perpendicular, angle arc, normal arrow, picked objects). */
+  setMeasureOverlay(items: Overlay[]): void {
+    this.measureOverlay = items;
+    this.dirty = true;
+  }
+
+  /** What the quick-input text would add, drawn faintly (cleared when the text no longer parses). */
+  setPreviewOverlay(items: Overlay[]): void {
+    this.previewOverlay = items;
     this.dirty = true;
   }
 
@@ -621,6 +639,11 @@ export class SceneController {
   };
 
   private handleTap(x: number, y: number, touch: boolean): void {
+    if (this.drawTool === 'measure') {
+      const hit = this.drawing ? hitTest(this.drawing, this.transform(), x, y, touch ? 22 : 12) : null;
+      this.callbacks.onSelect(hit ? hit.id : null);
+      return;
+    }
     if (this.drawTool) return; // taps on empty space do nothing while drawing
     const hit = this.drawing ? hitTest(this.drawing, this.transform(), x, y, touch ? 22 : 12) : null;
     if (hit) {
@@ -721,6 +744,8 @@ export class SceneController {
   /** Screen-only UI on top of the drawing (never exported): axis handles and the live coordinate readout. */
   private paintOverlay(ctx: CanvasRenderingContext2D): void {
     this.paintToolOverlay(ctx);
+    this.paintOverlayItems(ctx, this.measureOverlay, '#e8590c', false);
+    this.paintOverlayItems(ctx, this.previewOverlay, '#4c6ef5', true);
     const handles = this.handles();
     for (const h of handles) {
       const color = AXIS_COLORS[AXIS_KEYS[h.axis]];
@@ -769,6 +794,59 @@ export class SceneController {
         ctx.fillText(text, x + 8, y + 12.5);
       }
     }
+  }
+
+  /** Screen-only drawing of the measurement geometry (see `Overlay`). */
+  private paintOverlayItems(ctx: CanvasRenderingContext2D, items: Overlay[], color: string, faint: boolean): void {
+    if (items.length === 0) return;
+    const cam = this.getViewCamera();
+    const t = this.transform(cam);
+    const px = (p: Vec3): Pt2 => toPx(t, projectPoint(p, cam));
+    ctx.save();
+    if (faint) ctx.globalAlpha = 0.75;
+    ctx.strokeStyle = color;
+    ctx.fillStyle = color;
+    ctx.lineWidth = 2.2;
+    for (const o of items) {
+      if (o.kind === 'segment') {
+        const a = px(o.a);
+        const b = px(o.b);
+        ctx.setLineDash(o.arrow ? [] : [6, 4]);
+        ctx.beginPath();
+        ctx.moveTo(a[0], a[1]);
+        ctx.lineTo(b[0], b[1]);
+        ctx.stroke();
+        if (o.arrow) {
+          const ang = Math.atan2(b[1] - a[1], b[0] - a[0]);
+          ctx.setLineDash([]);
+          ctx.beginPath();
+          ctx.moveTo(b[0], b[1]);
+          ctx.lineTo(b[0] - 11 * Math.cos(ang - 0.4), b[1] - 11 * Math.sin(ang - 0.4));
+          ctx.lineTo(b[0] - 11 * Math.cos(ang + 0.4), b[1] - 11 * Math.sin(ang + 0.4));
+          ctx.closePath();
+          ctx.fill();
+        }
+      } else if (o.kind === 'polyline') {
+        ctx.setLineDash(faint ? [6, 4] : []);
+        ctx.beginPath();
+        o.pts.forEach((p, i) => {
+          const q = px(p);
+          if (i === 0) ctx.moveTo(q[0], q[1]);
+          else ctx.lineTo(q[0], q[1]);
+        });
+        ctx.stroke();
+      } else {
+        const q = px(o.p);
+        ctx.setLineDash([]);
+        ctx.beginPath();
+        ctx.arc(q[0], q[1], faint ? 4 : 5, 0, Math.PI * 2);
+        ctx.fill();
+        ctx.beginPath();
+        ctx.arc(q[0], q[1], 9, 0, Math.PI * 2);
+        ctx.stroke();
+      }
+    }
+    ctx.restore();
   }
 
   /** Live preview of the drawing tools: the line being dragged and the face being outlined. */

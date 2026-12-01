@@ -5,6 +5,11 @@ import { readStorage, writeStorage } from '../store/persistence';
 import { useAppStore } from '../store/useAppStore';
 import { applyKey, type KeypadAction } from './keypadEdit';
 import { NumericKeypad } from './NumericKeypad';
+import { runCommand as previewCommand } from '../model/commands';
+import { locateError } from '../model/errorLocate';
+import { isMeasurable } from '../model/measure';
+import { overlayHighlight } from '../model/measureOverlay';
+import { viewportRegistry } from '../render3d/viewportRegistry';
 import { useFadingFeedback } from './useFadingFeedback';
 
 const EXAMPLES = ['A(1, 2, 3)', 'B(0, √3, 1/2)', 'u = (1, -1, 2)', 'AB', '線段 BC', '直線 AC', '平面 ABC', 'y = x^2', 'x = sin(y)'];
@@ -92,13 +97,36 @@ export function QuickInput() {
     if (feedback?.ok === false) setFeedback(null);
   };
 
+  // While typing, show faintly where the point / vector / segment / plane would go (nothing when the text
+  // does not parse yet or adds something else, such as an equation).
+  useEffect(() => {
+    const items = (() => {
+      if (!text.trim()) return [];
+      const r = previewCommand(text, scene);
+      if (!r.ok) return [];
+      return r.scene.objects.filter((o) => !scene.objects.includes(o) && isMeasurable(o)).flatMap((o) => (isMeasurable(o) ? overlayHighlight(r.scene, o) : []));
+    })();
+    viewportRegistry.current?.setPreviewOverlay(items);
+  }, [text, scene]);
+  useEffect(() => () => viewportRegistry.current?.setPreviewOverlay([]), []);
+
   const submit = () => {
     const r = runCommand(text);
     if (r.ok) {
       setFeedback({ ok: true, text: r.message ?? '完成' });
       setText('');
     } else {
-      setFeedback({ ok: false, text: r.error });
+      // Say which character is wrong, and select it so typing replaces it.
+      const span = locateError(text, r.error);
+      setFeedback({ ok: false, text: span ? `${r.error}（問題在第 ${span.start + 1} 個字元）` : r.error });
+      if (span) {
+        const el = inputRef.current;
+        requestAnimationFrame(() => {
+          el?.focus();
+          el?.setSelectionRange(span.start, span.end);
+        });
+        return;
+      }
     }
     inputRef.current?.focus();
   };
