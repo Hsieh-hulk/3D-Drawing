@@ -279,12 +279,12 @@ function mergeCoincidentPointLabels(labels: LabelPrim[], px: (q: Pt2) => Pt2): L
   const out: LabelPrim[] = [];
   const anchors: Pt2[] = [];
   for (const l of labels) {
-    if (l.style !== 'point') {
+    if (l.style !== 'point' || l.custom) {
       out.push(l);
       continue;
     }
     const at = px(l.p);
-    const i = out.findIndex((q, k) => q.style === 'point' && Math.hypot(anchors[k][0] - at[0], anchors[k][1] - at[1]) < COINCIDENT_PX);
+    const i = out.findIndex((q, k) => q.style === 'point' && !q.custom && Math.hypot(anchors[k][0] - at[0], anchors[k][1] - at[1]) < COINCIDENT_PX);
     if (i >= 0) {
       if (!out[i].text.split(' / ').includes(l.text)) out[i] = { ...out[i], text: `${out[i].text} / ${l.text}` };
     } else {
@@ -322,7 +322,9 @@ export function placeLabels(measure: Painter['measure'], drawing: Drawing, px: (
     const [ox, oy] = l.offsetPx;
     const candidates: LabelPrim[] =
       l.style === 'point'
-        ? [l, { ...l, offsetPx: [-oy, ox] }, { ...l, offsetPx: [oy, -ox] }, { ...l, offsetPx: [-ox, -oy] }]
+        ? l.custom
+          ? [l]
+          : [l, { ...l, offsetPx: [-oy, ox] }, { ...l, offsetPx: [oy, -ox] }, { ...l, offsetPx: [-ox, -oy] }]
         : [l];
     const own = dots.filter((d) => Math.abs((d.minX + d.maxX) / 2 - at[0]) < 1 && Math.abs((d.minY + d.maxY) / 2 - at[1]) < 1);
     const others = dots.filter((d) => !own.includes(d));
@@ -440,4 +442,19 @@ export function paintedBounds(measure: Painter['measure'], drawing: Drawing, t: 
   }
   if (!Number.isFinite(box.minX)) return { minX: 0, minY: 0, maxX: 1, maxY: 1 };
   return box;
+}
+
+/** Where each point label ended up on screen (after layout), so the viewport can pick one up and drag it. */
+export function pointLabelBoxes(
+  measure: Painter['measure'],
+  drawing: Drawing,
+  px: (q: Pt2) => Pt2,
+  fs: number,
+): { objectId: string; box: PxBox; offsetPx: Pt2 }[] {
+  const out: { objectId: string; box: PxBox; offsetPx: Pt2 }[] = [];
+  for (const { l, at } of placeLabels(measure, drawing, px, fs)) {
+    if (l.style !== 'point' || !l.objectId) continue;
+    out.push({ objectId: l.objectId, box: labelBox(measure, l, at, fs), offsetPx: l.offsetPx });
+  }
+  return out;
 }

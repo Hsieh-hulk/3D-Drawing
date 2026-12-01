@@ -169,3 +169,16 @@ describe('per-point coordinate labels', () => {
   });
 });
 
+describe('hand-placed point labels', () => {
+  it('uses the stored offset and marks the label custom, with the point id', () => {
+    const r = runCommand('A(1,2,3)', EMPTY_SCENE);
+    if (!r.ok) throw new Error(r.error);
+    const scene: Scene = { objects: r.scene.objects.map((o) => (o.kind === 'point' ? { ...o, labelOffset: [30, -12] as [number, number] } : o)) };
+    const d = projectToDrawing(scene, camera('textbook'), { view: VIEW, selectedId: null });
+    const label = d.prims.find((p) => p.type === 'label' && p.style === 'point');
+    expect(label && label.type === 'label' && label.offsetPx).toEqual([30, -12]);
+    expect(label && label.type === 'label' && label.custom).toBe(true);
+    expect(label && label.type === 'label' && label.objectId).toBe(scene.objects[0].id);
+  });
+});
+

@@ -88,3 +88,40 @@ describe('measure tool picks', () => {
     expect(t().measureIds).toEqual([]);
   });
 });
+
+describe('hand-placed point labels', () => {
+  const t = () => useAppStore.getState();
+  const pointId = () => t().scene.objects.find((o) => o.kind === 'point')!.id;
+  const offset = () => {
+    const o = t().scene.objects.find((x) => x.id === pointId());
+    return o && o.kind === 'point' ? o.labelOffset : undefined;
+  };
+
+  it('one drag is one undo step; undo puts the label back', () => {
+    t().beginDrag();
+    t().setLabelOffsetLive(pointId(), [10, 5]);
+    t().setLabelOffsetLive(pointId(), [30, 8]);
+    expect(offset()).toEqual([30, 8]);
+    expect(t().past).toHaveLength(1);
+    t().undo();
+    expect(offset()).toBeUndefined();
+  });
+
+  it('Escape mid-drag restores the label', () => {
+    t().beginDrag();
+    t().setLabelOffsetLive(pointId(), [30, 8]);
+    t().cancelDrag();
+    expect(offset()).toBeUndefined();
+    expect(t().past).toHaveLength(0);
+  });
+
+  it('reset removes the offset (undoable) and does nothing when there is none', () => {
+    t().resetPointLabel(pointId());
+    expect(t().past).toHaveLength(0);
+    t().beginDrag();
+    t().setLabelOffsetLive(pointId(), [30, 8]);
+    t().resetPointLabel(pointId());
+    expect(offset()).toBeUndefined();
+    expect(t().past).toHaveLength(2);
+  });
+});

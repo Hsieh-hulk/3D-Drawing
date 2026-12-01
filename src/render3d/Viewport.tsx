@@ -48,6 +48,7 @@ export function Viewport() {
         onDragStart: () => store().beginDrag(),
         onDragMove: (id, pos) => store().movePointLive(id, pos),
         onDragCancel: () => store().cancelDrag(),
+        onLabelMove: (id, off) => store().setLabelOffsetLive(id, off),
         onPlace: (pos) => store().addPointAt(pos),
         onConnect: (a, b) => store().connectPoints(a, b),
         onFaceVertex: (id) => store().toggleFaceVertex(id),

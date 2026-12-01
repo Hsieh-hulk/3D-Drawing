@@ -85,4 +85,12 @@ describe('placeLabels', () => {
     const texts = placeLabels(measure, d, px, 1).map((o) => o.l.text);
     expect(texts).toEqual(expect.arrayContaining(['A', 'B']));
   });
+
+  it('leaves a hand-placed label exactly where it is, even on top of an axis, and never merges it', () => {
+    const custom: LabelPrim = { ...pointLabel('A', 100, 100, [10, 10]), custom: true };
+    const d = drawing([point(100, 100), custom, point(100, 100), pointLabel('B', 100, 100), axis([110, 0], [110, 300])]);
+    const out = placeLabels(measure, d, px, 1).filter((o) => o.l.style === 'point');
+    expect(out.map((o) => o.l.text).sort()).toEqual(['A', 'B']);
+    expect(out.find((o) => o.l.text === 'A')!.l.offsetPx).toEqual([10, 10]);
+  });
 });
