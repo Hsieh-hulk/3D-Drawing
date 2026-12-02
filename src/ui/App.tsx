@@ -4,8 +4,11 @@ import { viewportRegistry } from '../render3d/viewportRegistry';
 import { readStorage, writeStorage } from '../store/persistence';
 import { useAppStore } from '../store/useAppStore';
 import { confirmRemove } from './confirmRemove';
+import { GuideCard } from './GuideCard';
 import { DoubleChevronIcon } from './icons';
+import { NavRail } from './NavRail';
 import { ObjectPanel } from './ObjectPanel';
+import { usePanelStore } from './panelTab';
 import { Toolbar } from './Toolbar';
 import { clampPanelWidth, parseStoredWidth } from './panelWidth';
 import { ViewTools } from './ViewTools';
@@ -52,12 +55,8 @@ export function App() {
     return () => window.removeEventListener('keydown', onKey);
   }, []);
 
-  const [panelOpen, setPanelOpen] = useState(() => readStorage('panel.open') !== '0');
-  const togglePanel = () =>
-    setPanelOpen((o) => {
-      writeStorage('panel.open', o ? '0' : '1');
-      return !o;
-    });
+  const panelOpen = usePanelStore((s) => s.open);
+  const togglePanel = usePanelStore((s) => s.toggleOpen);
 
   // Dragged panel width (px); null keeps the stylesheet's default.
   const [panelW, setPanelW] = useState<number | null>(() => {
@@ -98,49 +97,53 @@ export function App() {
 
   return (
     <div className="app">
-      <Toolbar />
-      <div className={`workspace${panelOpen ? '' : ' is-panel-closed'}`} style={panelW === null ? undefined : ({ '--panel-w': `${panelW}px` } as React.CSSProperties)}>
-        {/* Drawing column: the keyboard sits under the drawing only, so the object panel keeps its full height. */}
-        <div className="stage-col">
-          <main className="stage">
-            <Viewport />
-            <button
-              type="button"
-              className="vt-btn panel-toggle"
-              aria-expanded={panelOpen}
-              aria-label={panelOpen ? '收合輸入區' : '展開輸入區'}
-              title={panelOpen ? '收合輸入區' : '展開輸入區'}
-              onClick={togglePanel}
-            >
-              <DoubleChevronIcon left={panelOpen} />
-            </button>
-            <ViewTools />
-          </main>
-          {/* Keyboard dock: QuickInput portals the on-screen keyboard here. */}
-          <div className="kbd-dock" id="kbd-dock" />
+      <NavRail />
+      <div className="app-main">
+        <Toolbar />
+        <div className={`workspace${panelOpen ? '' : ' is-panel-closed'}`} style={panelW === null ? undefined : ({ '--panel-w': `${panelW}px` } as React.CSSProperties)}>
+          {/* Drawing column: the keyboard sits under the drawing only, so the object panel keeps its full height. */}
+          <div className="stage-col">
+            <main className="stage">
+              <Viewport />
+              <button
+                type="button"
+                className="vt-btn panel-toggle"
+                aria-expanded={panelOpen}
+                aria-label={panelOpen ? '收合輸入區' : '展開輸入區'}
+                title={panelOpen ? '收合輸入區' : '展開輸入區'}
+                onClick={togglePanel}
+              >
+                <DoubleChevronIcon left={panelOpen} />
+              </button>
+              <GuideCard />
+              <ViewTools />
+            </main>
+            {/* Keyboard dock: QuickInput portals the on-screen keyboard here. */}
+            <div className="kbd-dock" id="kbd-dock" />
+          </div>
+          <ObjectPanel />
+          <div
+            className="panel-resizer"
+            role="separator"
+            aria-orientation="vertical"
+            aria-label="調整輸入區寬度"
+            aria-valuemin={280}
+            aria-valuemax={560}
+            aria-valuenow={Math.round(panelW ?? 340)}
+            tabIndex={0}
+            title="拖曳調整寬度，連點兩下還原"
+            onPointerDown={dragResize}
+            onDoubleClick={() => setWidth(null)}
+            onKeyDown={(e) => {
+              const step = e.shiftKey ? 48 : 16;
+              if (e.key === 'ArrowLeft') setWidth(currentWidth() - step);
+              else if (e.key === 'ArrowRight') setWidth(currentWidth() + step);
+              else if (e.key === 'Home' || e.key === 'Escape') setWidth(null);
+              else return;
+              e.preventDefault();
+            }}
+          />
         </div>
-        <ObjectPanel />
-        <div
-          className="panel-resizer"
-          role="separator"
-          aria-orientation="vertical"
-          aria-label="調整輸入區寬度"
-          aria-valuemin={280}
-          aria-valuemax={560}
-          aria-valuenow={Math.round(panelW ?? 340)}
-          tabIndex={0}
-          title="拖曳調整寬度，連點兩下還原"
-          onPointerDown={dragResize}
-          onDoubleClick={() => setWidth(null)}
-          onKeyDown={(e) => {
-            const step = e.shiftKey ? 48 : 16;
-            if (e.key === 'ArrowLeft') setWidth(currentWidth() - step);
-            else if (e.key === 'ArrowRight') setWidth(currentWidth() + step);
-            else if (e.key === 'Home' || e.key === 'Escape') setWidth(null);
-            else return;
-            e.preventDefault();
-          }}
-        />
       </div>
     </div>
   );

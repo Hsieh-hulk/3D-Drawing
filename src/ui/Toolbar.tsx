@@ -2,7 +2,7 @@ import { useRef, useState } from 'react';
 import type { ViewSettings } from '../model/types';
 import { useAppStore } from '../store/useAppStore';
 import { ExportDialog } from './ExportDialog';
-import { RedoIcon, UndoIcon } from './icons';
+import { ExportIcon, RedoIcon, UndoIcon } from './icons';
 
 const SNAPS: { value: ViewSettings['snap']; label: string }[] = [
   { value: 1, label: '1' },
@@ -62,6 +62,7 @@ export function Toolbar() {
         )}
       </div>
       <button ref={exportBtnRef} type="button" className="btn btn-primary toolbar-export" onClick={() => setExportOpen(true)}>
+        <ExportIcon />
         匯出
       </button>
       <ExportDialog open={exportOpen} onClose={closeExport} />

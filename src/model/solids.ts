@@ -1,6 +1,6 @@
 import type { CommandResult } from './commands';
 import { toExactText } from './expr';
-import {
+import { findPoint, solids,
   POINT_COLOR,
   SOLID_COLOR,
   newId,
@@ -181,6 +181,13 @@ export function createSolid(scene: Scene, template: SolidTemplate, params: Recor
     if (v > 20) return { ok: false, error: `${p.label}請小於等於 20` };
   }
   const { vertices, faces, fixedNames } = spec.build(params);
+  const standing = solids(scene).find(
+    (s) =>
+      s.template === template &&
+      s.vertexIds.length === vertices.length &&
+      s.vertexIds.every((id, i) => findPoint(scene, id)?.coords.every((c, k) => Math.abs(c.value - vertices[i][k]) < 1e-6)),
+  );
+  if (standing) return { ok: false, error: `相同的${spec.label.split('（')[0]}已存在`, existingId: standing.id };
 
   const newPoints: PointObj[] = [];
   const vertexIds: string[] = [];

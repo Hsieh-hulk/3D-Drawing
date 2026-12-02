@@ -1,6 +1,7 @@
 import { useState } from 'react';
 import { points } from '../model/scene';
 import { useAppStore } from '../store/useAppStore';
+import { DuplicateNotice } from './DuplicateNotice';
 
 /** Touch-friendly way to build vector AB / segment / line from two existing points without typing. */
 export function ConnectForm() {
@@ -11,7 +12,7 @@ export function ConnectForm() {
   const pts = points(scene);
   const [a, setA] = useState('');
   const [b, setB] = useState('');
-  const [error, setError] = useState('');
+  const [failure, setFailure] = useState<{ error: string; existingId?: string } | null>(null);
 
   if (pts.length < 2) return null;
 
@@ -21,7 +22,7 @@ export function ConnectForm() {
 
   const run = (prefix: string) => {
     const r = runCommand(`${prefix}${from}${to}`);
-    setError(r.ok ? '' : r.error);
+    setFailure(r.ok ? null : r);
   };
 
   return (
@@ -34,7 +35,7 @@ export function ConnectForm() {
             value={from}
             onChange={(e) => {
               setA(e.target.value);
-              setError('');
+              setFailure(null);
             }}
           >
             {names.map((n) => (
@@ -51,7 +52,7 @@ export function ConnectForm() {
             value={to}
             onChange={(e) => {
               setB(e.target.value);
-              setError('');
+              setFailure(null);
             }}
           >
             {names
@@ -86,9 +87,10 @@ export function ConnectForm() {
       >
         ▱ 平面：在圖上點選 3 點以上
       </button>
-      {error && (
+      {failure && (
         <p className="feedback is-error" role="alert">
-          {error}
+          {failure.error}
+          {failure.existingId && <DuplicateNotice id={failure.existingId} />}
         </p>
       )}
     </section>

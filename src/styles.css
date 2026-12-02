@@ -1,31 +1,33 @@
 :root {
-  /* "Float" theme: rounded sheets resting on a quiet tinted ground; teal accent sits between the y and z axes. */
-  --bg: #e8edf1;
+  /* Blue theme: flat white sheets split by hairlines, one cobalt accent. Axis colours live in the canvas. */
+  --bg: #f8f9ff;
   --surface: #ffffff;
-  --surface-2: #eef2f5; /* fields, chips, segmented track */
-  --surface-3: #f5f8fa; /* grouped blocks, object rows */
-  --pressed: #e3eaef;
-  --hover: rgba(23, 34, 43, 0.06);
-  --border: #e1e7ec;
-  --border-strong: #c5ced6;
-  --text: #17222b;
-  --text-muted: #5d6c79; /* ≥4.5:1 on every surface */
-  /* Slightly deeper than the preview's #0f8f86 so white text on it and it on --accent-soft pass WCAG AA. */
-  --accent: #0a7770;
-  --accent-hover: #08625c;
-  --accent-soft: #dcf2ef;
-  --radius: 14px;
-  --radius-lg: 22px;
-  --shadow: 0 1px 2px rgba(23, 34, 43, 0.06), 0 8px 24px rgba(23, 34, 43, 0.08);
-  --shadow-float: 0 1px 3px rgba(23, 34, 43, 0.12), 0 8px 22px rgba(23, 34, 43, 0.14);
-  --shadow-thumb: 0 1px 2px rgba(23, 34, 43, 0.14), 0 2px 8px rgba(23, 34, 43, 0.08);
-  --glass: rgba(255, 255, 255, 0.86);
-  --key-tray: #dfe6ec;
+  --surface-2: #eff4ff; /* fields, chips, segmented track */
+  --surface-3: #f5f8ff; /* grouped blocks, object rows */
+  --pressed: #dce9ff;
+  --hover: rgba(11, 28, 48, 0.06);
+  --border: #e1e7f3;
+  --border-strong: #c3c6d7;
+  --text: #0b1c30;
+  --text-muted: #4f5566; /* ≥4.5:1 on every surface */
+  --accent: #004ac6;
+  --accent-hover: #003ea8;
+  --accent-bright: #2563eb; /* active rail tab; white text on it passes WCAG AA */
+  --accent-soft: #dfe8ff;
+  --radius: 10px;
+  --radius-lg: 16px;
+  --shadow: 0 1px 2px rgba(15, 23, 42, 0.04), 0 2px 8px rgba(15, 23, 42, 0.05);
+  --shadow-float: 0 4px 20px -2px rgba(15, 23, 42, 0.12), 0 2px 6px -1px rgba(15, 23, 42, 0.08);
+  --shadow-thumb: 0 1px 2px rgba(15, 23, 42, 0.14), 0 2px 8px rgba(15, 23, 42, 0.08);
+  --glass: rgba(255, 255, 255, 0.92);
+  --key-tray: #e5eeff;
   --tap: 44px;
   --panel-w: 340px;
-  --danger: #bd3a31; /* error text stays ≥4.5:1 on --surface-3 / --surface-2 rows (was #cf3f36, 4.46 on --surface-3) */
-  --danger-soft: #fdeceb;
-  --ok: #1b7a47;
+  --rail-w: 80px;
+  --mono: ui-monospace, 'JetBrains Mono', 'Cascadia Mono', Consolas, Menlo, monospace;
+  --danger: #ba1a1a;
+  --danger-soft: #ffecea;
+  --ok: #006242;
   --x: #d1453b;
   --y: #2e9d5b;
   --z: #2f6fd6;
@@ -60,7 +62,7 @@ body {
  */
 .app {
   display: flex;
-  flex-direction: column;
+  flex-direction: row;
   height: 100dvh;
   -webkit-user-select: none;
   user-select: none;
@@ -88,6 +90,76 @@ body {
   border: 0;
 }
 
+.app-main {
+  flex: 1;
+  min-width: 0;
+  min-height: 0;
+  display: flex;
+  flex-direction: column;
+}
+
+/* ---------- Navigation rail ---------- */
+.rail {
+  flex-shrink: 0;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 8px;
+  width: calc(var(--rail-w) + env(safe-area-inset-left));
+  padding: max(10px, env(safe-area-inset-top)) 0 max(10px, env(safe-area-inset-bottom)) env(safe-area-inset-left);
+  overflow-y: auto;
+  background: var(--surface);
+  border-right: 1px solid var(--border);
+}
+
+.rail-logo {
+  flex-shrink: 0;
+  display: grid;
+  place-items: center;
+  width: 52px;
+  height: 52px;
+  margin-bottom: 6px;
+  border-radius: 12px;
+  background: var(--accent-soft);
+  color: var(--accent);
+}
+
+.rail-btn {
+  flex-shrink: 0;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 4px;
+  width: 64px;
+  min-height: 64px;
+  padding: 6px 0;
+  border: 0;
+  border-radius: 12px;
+  background: transparent;
+  color: var(--text-muted);
+  font: inherit;
+  font-size: 13px;
+  font-weight: 600;
+  cursor: pointer;
+  touch-action: manipulation;
+  transition: background-color 0.15s ease, color 0.15s ease;
+}
+
+.rail-btn:hover {
+  background: var(--hover);
+}
+
+.rail-btn[aria-pressed='true'] {
+  background: var(--accent-bright);
+  color: #fff;
+}
+
+.rail-btn:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 2px;
+}
+
 /* ---------- Toolbar ---------- */
 /*
  * One row at every width: the control groups scroll sideways when they do not fit,
@@ -99,18 +171,16 @@ body {
   align-items: center;
   gap: 12px;
   flex-wrap: nowrap;
-  /* Floating bar. Standalone (home-screen) mode draws the status bar over the page: the top margin keeps it below. */
-  margin: max(10px, env(safe-area-inset-top)) max(12px, env(safe-area-inset-right)) 0 max(12px, env(safe-area-inset-left));
-  padding: 4px 8px 4px 14px;
-  border-radius: 20px;
+  /* Standalone (home-screen) mode draws the status bar over the page: the top padding keeps the bar below it. */
+  padding: max(10px, env(safe-area-inset-top)) max(16px, env(safe-area-inset-right)) 10px 16px;
   background: var(--surface);
-  box-shadow: var(--shadow);
+  border-bottom: 1px solid var(--border);
 }
 
 .toolbar-title {
   flex-shrink: 0;
   margin: 0;
-  font-size: 16px;
+  font-size: 20px;
   font-weight: 700;
   white-space: nowrap;
 }
@@ -134,13 +204,13 @@ body {
   display: none;
 }
 
-/* Pill track; the pressed button is a white thumb sitting in it. */
+/* Track; the pressed button is a white thumb sitting in it. */
 .segmented {
   display: flex;
   flex-shrink: 0;
   gap: 2px;
   padding: 3px;
-  border-radius: 999px;
+  border-radius: 12px;
   background: var(--surface-2);
   overflow: hidden;
 }
@@ -150,7 +220,7 @@ body {
   min-width: var(--tap);
   padding: 0 14px;
   border: 0;
-  border-radius: 999px;
+  border-radius: var(--radius);
   background: transparent;
   color: var(--text);
   font: inherit;
@@ -180,13 +250,13 @@ body {
 }
 
 /* ---------- Workspace ---------- */
-/* Panel and drawing are two rounded sheets on the tinted ground. */
+/* Panel and drawing sit edge to edge, split by a hairline. */
 .workspace {
   flex: 1;
   display: flex;
-  gap: 12px;
+  gap: 0;
   min-height: 0;
-  padding: 12px max(12px, env(safe-area-inset-right)) 12px max(12px, env(safe-area-inset-left));
+  padding: 0;
 }
 
 /* Drawing column: the drawing on top, the on-screen keyboard (when open) underneath it. */
@@ -195,7 +265,7 @@ body {
   min-width: 0;
   display: flex;
   flex-direction: column;
-  gap: 12px;
+  gap: 0;
 }
 
 .stage {
@@ -207,9 +277,7 @@ body {
   overflow: hidden;
   container-type: size;
   container-name: stage;
-  border-radius: var(--radius-lg);
   background: var(--surface);
-  box-shadow: var(--shadow);
 }
 
 .panel {
@@ -217,16 +285,25 @@ body {
   width: var(--panel-w);
   flex-shrink: 0;
   overflow-y: auto;
-  padding: 18px;
-  border-radius: var(--radius-lg);
+  padding: 18px 18px max(18px, env(safe-area-inset-bottom));
   background: var(--surface);
-  box-shadow: var(--shadow);
+  border-right: 1px solid var(--border);
 }
 
 .panel-title {
-  margin: 0 0 12px;
-  font-size: 17px;
+  margin: 0 0 16px;
+  font-size: 18px;
   font-weight: 800;
+}
+
+.panel-title::before {
+  content: '';
+  display: inline-block;
+  width: 10px;
+  height: 10px;
+  margin-right: 8px;
+  border-radius: 50%;
+  background: var(--accent);
 }
 
 .panel-empty {
@@ -248,7 +325,6 @@ body {
   position: absolute;
   inset: 0;
   overflow: hidden;
-  border-radius: var(--radius-lg);
   background: #fff;
   /* Belt and braces for the drawing surface: never selectable, no callout, no tap flash. */
   -webkit-user-select: none;
@@ -273,13 +349,14 @@ body {
   bottom: 14px;
   margin: 0;
   padding: 4px 10px;
-  border-radius: 999px;
+  border-radius: 12px;
   background: rgba(255, 255, 255, 0.92);
-  box-shadow: 0 1px 4px rgba(23, 34, 43, 0.1);
+  box-shadow: 0 1px 4px rgba(11, 28, 48, 0.1);
   color: var(--text);
   font-size: 13px;
   pointer-events: none;
   z-index: 2;
+  max-width: calc(100% - 280px);
 }
 
 /* ---------- Form controls ---------- */
@@ -288,7 +365,7 @@ body {
   min-width: 0;
   padding: 0 10px;
   border: 1.5px solid transparent;
-  border-radius: 12px;
+  border-radius: var(--radius);
   background: var(--surface-2);
   color: var(--text);
   font: inherit;
@@ -310,7 +387,7 @@ body {
 
 .btn-primary {
   border: 0;
-  border-radius: 999px;
+  border-radius: var(--radius);
   background: var(--accent);
   color: #fff;
   font-weight: 600;
@@ -322,14 +399,14 @@ body {
 
 .btn-outline {
   border: 1px solid var(--border);
-  border-radius: 999px;
+  border-radius: var(--radius);
 }
 
 .btn-small {
   min-height: 36px;
   padding: 0 10px;
   border: 1px solid var(--border);
-  border-radius: 999px;
+  border-radius: 8px;
   font-size: 13px;
 }
 
@@ -373,6 +450,7 @@ body {
 
 .quick-field {
   flex: 1;
+  font-family: var(--mono);
 }
 
 /* ---------- On-screen keyboard (Desmos-style dock under the drawing) ---------- */
@@ -398,7 +476,7 @@ body {
   height: var(--tap);
   padding: 0 8px;
   border: 1px solid transparent;
-  border-radius: 999px;
+  border-radius: var(--radius);
   background: var(--surface-2);
   color: var(--text);
   cursor: pointer;
@@ -422,9 +500,8 @@ body {
 
 .kbd-panel {
   padding: 12px 14px max(12px, env(safe-area-inset-bottom));
-  border-radius: var(--radius-lg);
   background: var(--key-tray);
-  box-shadow: var(--shadow);
+  border-top: 1px solid var(--border);
 }
 
 .keypad {
@@ -478,7 +555,7 @@ body {
   font-variant-numeric: tabular-nums;
   white-space: nowrap;
   overflow: hidden;
-  box-shadow: 0 1px 0 rgba(23, 34, 43, 0.16);
+  box-shadow: 0 1px 0 rgba(11, 28, 48, 0.16);
   cursor: pointer;
   touch-action: manipulation;
   transition: background-color 0.1s ease, transform 0.1s ease;
@@ -601,7 +678,7 @@ body {
 }
 
 .examples {
-  margin-top: 4px;
+  margin-top: 12px;
   font-size: 13px;
   color: var(--text-muted);
 }
@@ -643,6 +720,7 @@ body {
   font: inherit;
   font-size: 13px;
   cursor: pointer;
+  font-family: var(--mono);
 }
 
 .chip:hover {
@@ -653,7 +731,7 @@ body {
 .connect {
   margin-bottom: 12px;
   padding: 10px;
-  border-radius: 16px;
+  border-radius: 12px;
   background: var(--surface-3);
 }
 
@@ -753,6 +831,38 @@ body {
   border-color: var(--accent);
   background: var(--surface);
   box-shadow: 0 0 0 4px var(--accent-soft);
+}
+
+/* Pointing out an object (a refused duplicate). Two identical animations: switching name restarts it. */
+.obj-row.is-flashing-0 {
+  animation: row-flash-0 0.65s ease-in-out 3;
+  outline: 2px solid #e8590c;
+}
+
+.obj-row.is-flashing-1 {
+  animation: row-flash-1 0.65s ease-in-out 3;
+  outline: 2px solid #e8590c;
+}
+
+@keyframes row-flash-0 {
+  50% {
+    background: #ffe8d9;
+  }
+}
+
+@keyframes row-flash-1 {
+  50% {
+    background: #ffe8d9;
+  }
+}
+
+.dup-jump {
+  min-height: var(--tap);
+  margin-left: 8px;
+  border-color: var(--accent);
+  color: var(--accent);
+  background: var(--surface);
+  vertical-align: middle;
 }
 
 .obj-row.is-hidden {
@@ -911,23 +1021,9 @@ body {
 
 /* ---------- Solid templates ---------- */
 .solid-form {
-  margin-bottom: 12px;
-  border-radius: 16px;
+  padding: 12px;
+  border-radius: 12px;
   background: var(--surface-3);
-}
-
-.solid-form summary {
-  min-height: var(--tap);
-  display: flex;
-  align-items: center;
-  padding: 0 12px;
-  font-size: 14px;
-  font-weight: 600;
-  cursor: pointer;
-}
-
-.solid-body {
-  padding: 0 10px 8px;
 }
 
 .solid-row,
@@ -1061,26 +1157,23 @@ body {
 
 /* ---------- Interaction (M4) ---------- */
 .place-btn {
-  position: absolute;
-  top: 12px;
-  left: 12px;
-  z-index: 2;
-  border: 0;
-  border-radius: 999px;
-  padding: 0 16px;
-  background: rgba(255, 255, 255, 0.95);
-  box-shadow: 0 2px 10px rgba(23, 34, 43, 0.14);
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  padding: 0 14px;
   font-size: 14px;
   font-weight: 700;
+  white-space: nowrap;
 }
 
 .place-btn.is-on {
-  background: var(--accent);
-  color: #fff;
+  background: var(--accent-soft);
+  color: var(--accent);
 }
 
 .place-btn.is-on:hover {
-  background: var(--accent-hover);
+  background: var(--pressed);
 }
 
 .viewport.is-placing .viewport-canvas {
@@ -1090,19 +1183,19 @@ body {
 .viewport-tools {
   position: absolute;
   top: 16px;
-  left: 16px;
-  /* Leave the top-right column to .view-tools so wrapped buttons (完成 / 取消) never slide under it. */
-  right: calc(3 * var(--tap) + 8px + 40px + env(safe-area-inset-right));
+  left: 50%;
   z-index: 2;
   display: flex;
   flex-wrap: wrap;
-  gap: 8px;
-  pointer-events: none;
-}
-
-.viewport-tools .place-btn {
-  position: static;
-  pointer-events: auto;
+  justify-content: center;
+  gap: 4px;
+  width: max-content;
+  max-width: calc(100% - 24px);
+  transform: translateX(-50%);
+  padding: 5px;
+  border-radius: var(--radius-lg);
+  background: var(--surface);
+  box-shadow: var(--shadow-float);
 }
 
 .viewport-unsupported {
@@ -1119,17 +1212,17 @@ body {
 .viewport-toast {
   position: absolute;
   left: 50%;
-  bottom: 44px;
   transform: translateX(-50%);
   z-index: 2;
   margin: 0;
   padding: 6px 14px;
   border-radius: 999px;
   font-size: 13px;
-  background: rgba(23, 34, 43, 0.88);
+  background: rgba(11, 28, 48, 0.88);
   color: #fff;
   pointer-events: none;
   white-space: nowrap;
+  top: 84px;
 }
 
 .viewport-toast {
@@ -1202,11 +1295,11 @@ body {
   gap: 2px;
 }
 
-/* ---------- Floating view tools (top-right of the drawing) ---------- */
+/* ---------- Floating view tools (bottom-right of the drawing) ---------- */
 .view-tools {
   position: absolute;
-  top: 16px;
   right: max(16px, env(safe-area-inset-right));
+  bottom: 16px;
   z-index: 5;
   display: flex;
   flex-direction: column;
@@ -1229,31 +1322,39 @@ body {
 /* Frosted light tools over the drawing. backdrop-filter stays on these small groups only (cost on iPad). */
 .view-tools-group {
   display: flex;
-  border-radius: 18px;
-  overflow: hidden;
+  gap: 2px;
+  padding: 4px;
+  border-radius: 14px;
   background: var(--glass);
   -webkit-backdrop-filter: blur(14px);
   backdrop-filter: blur(14px);
   box-shadow: var(--shadow-float);
 }
 
-.view-tools-zoom {
-  flex-direction: column;
-}
-
 .vt-btn {
   display: inline-flex;
   align-items: center;
   justify-content: center;
+  gap: 8px;
   width: var(--tap);
   height: var(--tap);
   padding: 0;
   border: 0;
+  border-radius: var(--radius);
   background: transparent;
   color: var(--text);
+  font: inherit;
   cursor: pointer;
   touch-action: manipulation;
   transition: background-color 0.15s ease, color 0.15s ease;
+}
+
+.vt-btn--text {
+  width: auto;
+  padding: 0 14px;
+  font-size: 14px;
+  font-weight: 600;
+  white-space: nowrap;
 }
 
 .vt-btn:hover {
@@ -1262,7 +1363,7 @@ body {
 
 .vt-btn[aria-pressed='true'],
 .vt-btn[aria-expanded='true'] {
-  background: var(--accent);
+  background: var(--accent-bright);
   color: #fff;
 }
 
@@ -1272,15 +1373,101 @@ body {
 }
 
 .vt-btn--solo {
-  border-radius: 18px;
+  align-self: center;
+  width: 52px;
+  height: 52px;
+  border-radius: 14px;
   background: var(--glass);
   -webkit-backdrop-filter: blur(14px);
   backdrop-filter: blur(14px);
   box-shadow: var(--shadow-float);
 }
 
-.view-tools-zoom .vt-btn + .vt-btn {
-  border-top: 1px solid rgba(23, 34, 43, 0.08);
+/* ---------- First-time guide (empty drawing) ---------- */
+.guide {
+  position: absolute;
+  top: 84px;
+  right: max(16px, env(safe-area-inset-right));
+  z-index: 4;
+  width: min(300px, calc(100% - 32px));
+  padding: 18px;
+  border-radius: var(--radius-lg);
+  background: var(--surface);
+  box-shadow: var(--shadow-float);
+}
+
+.guide-title {
+  margin: 0 40px 6px 0;
+  font-size: 17px;
+}
+
+.guide-text {
+  margin: 0 0 14px;
+  font-size: 14px;
+  line-height: 1.7;
+  color: var(--text-muted);
+}
+
+.guide-text code {
+  padding: 1px 6px;
+  border-radius: 6px;
+  background: var(--accent-soft);
+  color: var(--accent);
+  font-family: var(--mono);
+  white-space: nowrap;
+}
+
+.guide-try {
+  width: 100%;
+}
+
+.guide-close {
+  position: absolute;
+  top: 6px;
+  right: 6px;
+  display: grid;
+  place-items: center;
+  width: var(--tap);
+  height: var(--tap);
+  padding: 0;
+  border: 0;
+  border-radius: var(--radius);
+  background: transparent;
+  color: var(--text-muted);
+  cursor: pointer;
+}
+
+.guide-close:hover {
+  background: var(--hover);
+}
+
+.guide-close:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: -3px;
+}
+
+/* A small drawing keeps the origin visible: only the one-tap button stays, in the free corner. */
+@container stage (max-width: 559px) or (max-height: 459px) {
+  .guide {
+    top: auto;
+    right: auto;
+    bottom: 16px;
+    left: 12px;
+    width: auto;
+    padding: 0;
+    background: transparent;
+    box-shadow: none;
+  }
+
+  .guide-title,
+  .guide-text,
+  .guide-close {
+    display: none;
+  }
+
+  .stage:has(.guide) .viewport-hint {
+    display: none;
+  }
 }
 
 .panel-toggle {
@@ -1295,7 +1482,7 @@ body {
   margin-top: -36px;
   border-radius: 0 var(--radius) var(--radius) 0;
   background: rgba(255, 255, 255, 0.9);
-  box-shadow: 0 2px 10px rgba(23, 34, 43, 0.16);
+  box-shadow: 0 2px 10px rgba(11, 28, 48, 0.16);
 }
 
 .panel-toggle::after {
@@ -1325,17 +1512,17 @@ body {
    * so on a short drawing area the popover could otherwise shrink to a few pixels. Scrolls when still too tall.
    */
   position: fixed;
-  top: var(--pop-top, 64px);
   right: var(--pop-right, 12px);
   z-index: 20;
-  max-height: var(--pop-max, calc(100dvh - 76px));
+  max-height: var(--pop-max, calc(100dvh - 96px));
   overflow-y: auto;
   overscroll-behavior: contain;
   width: min(320px, calc(100vw - 24px));
   padding: 12px 14px 14px;
-  border-radius: 20px;
+  border-radius: var(--radius-lg);
   background: var(--surface);
-  box-shadow: 0 2px 6px rgba(23, 34, 43, 0.1), 0 18px 48px rgba(23, 34, 43, 0.22);
+  box-shadow: 0 2px 6px rgba(11, 28, 48, 0.1), 0 18px 48px rgba(11, 28, 48, 0.22);
+  bottom: var(--pop-bottom, 84px);
 }
 
 .settings-title {
@@ -1431,7 +1618,7 @@ body {
   border-radius: 26px;
   background: var(--surface);
   color: var(--text);
-  box-shadow: 0 20px 60px rgba(23, 34, 43, 0.25);
+  box-shadow: 0 20px 60px rgba(11, 28, 48, 0.25);
   overflow-y: auto;
 }
 
@@ -1457,7 +1644,7 @@ body {
 }
 
 .export-dialog::backdrop {
-  background: rgba(23, 34, 43, 0.35);
+  background: rgba(11, 28, 48, 0.35);
 }
 
 .ex-header {
@@ -1674,12 +1861,12 @@ summary:focus-visible,
   }
 }
 
-/* Drag handle between the panel and the drawing: it sits in the gap, so the layout does not shift. */
+/* Drag handle on the hairline between the panel and the drawing: negative margins, so the layout does not shift. */
 .panel-resizer {
   order: -1;
   flex: 0 0 12px;
   width: 12px;
-  margin: 0 -12px;
+  margin: 0 -6px;
   cursor: col-resize;
   position: relative;
   touch-action: none;
@@ -1709,8 +1896,8 @@ summary:focus-visible,
   display: none;
 }
 
-/* Narrow toolbars drop the visible title (it stays available to screen readers). */
-@media (max-width: 1179px) {
+/* Very narrow toolbars drop the visible title (it stays available to screen readers). */
+@media (max-width: 479px) {
   .toolbar-title {
     position: absolute;
     width: 1px;
@@ -1726,14 +1913,43 @@ summary:focus-visible,
  * collapsible bottom sheet, so the 3D figure gets most of the screen.
  */
 @media (max-width: 767px), (max-width: 1023px) and (orientation: portrait) {
+  .app {
+    flex-direction: column;
+  }
+
+  .rail {
+    order: 1;
+    flex-direction: row;
+    gap: 4px;
+    width: auto;
+    padding: 4px max(8px, env(safe-area-inset-right)) max(4px, env(safe-area-inset-bottom)) max(8px, env(safe-area-inset-left));
+    overflow: visible;
+    border-right: 0;
+    border-top: 1px solid var(--border);
+  }
+
+  .rail-logo {
+    display: none;
+  }
+
+  .rail-btn {
+    flex: 1;
+    flex-direction: row;
+    gap: 8px;
+    width: auto;
+    min-height: 48px;
+  }
+
   .workspace {
     flex-direction: column;
-    gap: 10px;
-    padding: 10px max(10px, env(safe-area-inset-right)) 10px max(10px, env(safe-area-inset-left));
   }
 
   .toolbar {
-    margin: max(8px, env(safe-area-inset-top)) max(10px, env(safe-area-inset-right)) 0 max(10px, env(safe-area-inset-left));
+    padding: max(8px, env(safe-area-inset-top)) max(12px, env(safe-area-inset-right)) 8px max(12px, env(safe-area-inset-left));
+  }
+
+  .kbd-panel {
+    padding-bottom: 8px;
   }
 
   /* Stacked: drawing, then the sheet, then the keyboard across the full width (as before the column wrapper). */
@@ -1754,9 +1970,15 @@ summary:focus-visible,
     width: auto;
     display: flex;
     flex-direction: column;
+    /* Fixed height: switching tabs (a tap on the drawing does that) must not resize the drawing. */
+    height: 44dvh;
     max-height: 44dvh;
     padding: 0;
     overflow: hidden;
+    border-right: 0;
+    border-top: 1px solid var(--border);
+    border-radius: var(--radius-lg) var(--radius-lg) 0 0;
+    box-shadow: 0 -4px 16px rgba(15, 23, 42, 0.06);
   }
 
   .panel-handle {
@@ -1806,11 +2028,12 @@ summary:focus-visible,
     flex: 1;
     min-height: 0;
     overflow-y: auto;
-    padding: 12px 16px max(16px, env(safe-area-inset-bottom));
+    padding: 12px 16px 16px;
     -webkit-overflow-scrolling: touch;
   }
 
   .panel.is-collapsed {
+    height: auto;
     max-height: none;
   }
 
@@ -1830,7 +2053,6 @@ summary:focus-visible,
 
   .panel.is-collapsed .panel-handle {
     border-bottom: 0;
-    padding-bottom: env(safe-area-inset-bottom);
   }
 
   /* Stacked layout already has its own bottom-sheet toggle. */
@@ -1845,7 +2067,8 @@ summary:focus-visible,
 
 @media (max-width: 767px) {
   .panel {
-    max-height: 50dvh;
+    height: 40dvh;
+    max-height: 40dvh;
   }
 
   /*
@@ -1874,9 +2097,25 @@ summary:focus-visible,
     font-size: 14px;
   }
 
+  .viewport-tools {
+    top: 8px;
+    gap: 2px;
+  }
+
   .place-btn {
+    gap: 4px;
     font-size: 13px;
-    padding: 0 12px;
+    padding: 0 8px;
+  }
+
+  .view-tools {
+    right: 8px;
+    bottom: 8px;
+  }
+
+  .vt-btn--text {
+    padding: 0 10px;
+    font-size: 13px;
   }
 
   .viewport-hint {
@@ -1914,7 +2153,17 @@ summary:focus-visible,
   }
 }
 
-/* A very short drawing area cannot fit the zoom column: pinch / wheel zoom still works. */
+/* Phones: the view presets keep only their icons (the name stays in aria-label), so the drawing gets the room. */
+@media (max-width: 480px) {
+  .vt-btn--text {
+    width: var(--tap);
+    gap: 0;
+    padding: 0;
+    font-size: 0;
+  }
+}
+
+/* A very short drawing area cannot fit both view rows: pinch / wheel zoom still works. */
 @container stage (max-height: 210px) {
   .view-tools-zoom {
     display: none;
@@ -1928,7 +2177,7 @@ summary:focus-visible,
 @media (max-width: 480px) {
   /* Shorter keys (38px rows, 4px gaps) give the drawing ~40px back when the keypad is open. */
   .kbd-panel {
-    padding: 8px 8px max(8px, env(safe-area-inset-bottom));
+    padding: 8px;
   }
 
   .keypad {
@@ -1977,7 +2226,8 @@ summary:focus-visible,
   .vt-btn[aria-expanded='true'],
   .place-btn.is-on,
   .kbd-toggle[aria-expanded='true'],
-  .connect-plane[aria-pressed='true'] {
+  .connect-plane[aria-pressed='true'],
+  .rail-btn[aria-pressed='true'] {
     forced-color-adjust: none;
     background: Highlight;
     color: HighlightText;
@@ -1989,10 +2239,13 @@ summary:focus-visible,
   }
 
   /* Shadows are dropped in forced colours: give the floating sheets an edge instead. */
+  .rail,
   .toolbar,
   .panel,
   .stage,
   .kbd-panel,
+  .guide,
+  .viewport-tools,
   .view-tools-group,
   .settings-popover {
     border: 1px solid ButtonBorder;
@@ -2013,6 +2266,8 @@ summary:focus-visible,
 
 /* Printing (e.g. a worksheet): only the drawing, full page, without the editing UI. */
 @media print {
+  .rail,
+  .guide,
   .toolbar,
   .panel,
   .kbd-dock,
@@ -2033,6 +2288,7 @@ summary:focus-visible,
     background: #fff;
   }
 
+  .app-main,
   .workspace,
   .stage-col,
   .stage {
@@ -2062,6 +2318,7 @@ summary:focus-visible,
   *::before,
   *::after {
     transition-duration: 0.01ms !important;
+    animation: none !important;
     scroll-behavior: auto !important;
   }
 }
@@ -2081,17 +2338,17 @@ summary:focus-visible,
 .measure-tool {
   position: absolute;
   left: 16px;
-  bottom: 44px;
   z-index: 3;
   width: min(340px, calc(100% - 32px));
-  max-height: 46%;
+  max-height: max(120px, calc(100% - 220px));
   overflow-y: auto;
   padding: 10px 12px;
   border-radius: 12px;
   background: rgba(255, 255, 255, 0.96);
-  border: 1px solid var(--border, #d8e0e6);
+  border: 1px solid var(--border);
   box-shadow: var(--shadow);
   font-size: 14px;
+  top: 84px;
 }
 
 .measure-tool-head {

@@ -122,6 +122,8 @@ export class SceneController {
   private hoverTip: { at: Pt2; text: string } | null = null;
   private measureOverlay: Overlay[] = [];
   private previewOverlay: Overlay[] = [];
+  /** Object being pointed out (see `flash`); the pulse is skipped when the system asks for less motion. */
+  private flashing: { id: string; start: number; still: boolean } | null = null;
   private faceDraft: string[] = [];
   private link: LinkState | null = null;
 
@@ -302,6 +304,13 @@ export class SceneController {
   /** What the quick-input text would add, drawn faintly (cleared when the text no longer parses). */
   setPreviewOverlay(items: Overlay[]): void {
     this.previewOverlay = items;
+    this.dirty = true;
+  }
+
+  /** Highlights one object on screen until called again with null. Never part of an export. */
+  flash(id: string | null): void {
+    const still = window.matchMedia?.('(prefers-reduced-motion: reduce)').matches ?? false;
+    this.flashing = id ? { id, start: performance.now(), still } : null;
     this.dirty = true;
   }
 
@@ -841,6 +850,7 @@ export class SceneController {
     this.paintToolOverlay(ctx);
     this.paintOverlayItems(ctx, this.measureOverlay, '#e8590c', false);
     this.paintOverlayItems(ctx, this.previewOverlay, '#4c6ef5', true);
+    this.paintFlash(ctx);
     this.paintHoverTip(ctx);
     const handles = this.handles();
     for (const h of handles) {
@@ -907,6 +917,52 @@ export class SceneController {
     ctx.textAlign = 'left';
     ctx.textBaseline = 'middle';
     ctx.fillText(tip.text, x + 8, y + 12.5);
+  }
+
+  /** A pulsing halo over the flashed object's lines and points (its faces' outline when it has no lines). */
+  private paintFlash(ctx: CanvasRenderingContext2D): void {
+    const f = this.flashing;
+    if (!f || !this.drawing) return;
+    const prims = this.drawing.prims.filter((p) => 'objectId' in p && p.objectId === f.id);
+    if (prims.length === 0) return;
+    const t = this.transform(this.getViewCamera());
+    // Three pulses over the two seconds the highlight lasts.
+    const wave = f.still ? 1 : 0.5 - 0.5 * Math.cos(((performance.now() - f.start) / 650) * Math.PI * 2);
+    const hasLines = prims.some((p) => p.type === 'line');
+    ctx.save();
+    ctx.strokeStyle = '#e8590c';
+    ctx.lineCap = 'round';
+    ctx.lineJoin = 'round';
+    ctx.setLineDash([]);
+    ctx.globalAlpha = 0.3 + 0.4 * wave;
+    ctx.lineWidth = 7 + 5 * wave;
+    // One path for all lines: stroking short pieces one by one would darken every joint of a curve.
+    ctx.beginPath();
+    for (const p of prims) {
+      if (p.type === 'line') {
+        const a = toPx(t, p.a);
+        const b = toPx(t, p.b);
+        ctx.moveTo(a[0], a[1]);
+        ctx.lineTo(b[0], b[1]);
+      } else if (p.type === 'polygon' && !hasLines) {
+        p.pts.forEach((q, i) => {
+          const at = toPx(t, q);
+          if (i === 0) ctx.moveTo(at[0], at[1]);
+          else ctx.lineTo(at[0], at[1]);
+        });
+        ctx.closePath();
+      }
+    }
+    ctx.stroke();
+    ctx.lineWidth = 4;
+    for (const p of prims) {
+      if (p.type !== 'point') continue;
+      const at = toPx(t, p.p);
+      ctx.beginPath();
+      ctx.arc(at[0], at[1], 11 + 7 * wave, 0, Math.PI * 2);
+      ctx.stroke();
+    }
+    ctx.restore();
   }
 
   /** Screen-only drawing of the measurement geometry (see `Overlay`). */
@@ -1052,6 +1108,7 @@ export class SceneController {
       this.dirty = true;
     }
     if (this.controls.update()) this.dirty = true;
+    if (this.flashing && !this.flashing.still) this.dirty = true;
     if (this.dirty) {
       this.dirty = false;
       this.render();

@@ -3,6 +3,7 @@ import { useEffect, useLayoutEffect, useRef, useState, type CSSProperties } from
 import { createPortal } from 'react-dom';
 import { viewportRegistry } from '../render3d/viewportRegistry';
 import { VIEW_PRESET_LABELS } from '../model/viewPresets';
+import { placePopover, type PopoverPos } from './popoverPos';
 import { ROTATE_SPEED_MAX, ROTATE_SPEED_MIN, ROTATE_SPEED_STEP } from '../store/persistence';
 import { useAppStore } from '../store/useAppStore';
 import { coordsValue, points, vectorEndpoints, vectors } from '../model/scene';
@@ -10,34 +11,7 @@ import type { Vec3 } from '../model/types';
 import { CubeIcon, FitIcon, MinusIcon, PlusIcon, TopViewIcon, WrenchIcon } from './icons';
 
 const ZOOM_STEP = 1.25;
-/** Gap between the settings popover and the window edges. */
-const POPOVER_EDGE_PX = 12;
-/** Below the trigger needs at least this much room; otherwise the popover starts at the top of the window. */
-const POPOVER_MIN_BELOW_PX = 240;
-
-interface PopoverPos {
-  top: number;
-  right: number;
-  maxHeight: number;
-}
-
-/**
- * Where the settings popover goes: under the trigger, right-aligned with it. It is portalled to <body> (the
- * drawing area clips its children), so on a short drawing area it may use the whole window height.
- */
-function popoverPos(trigger: HTMLElement): PopoverPos {
-  const r = trigger.getBoundingClientRect();
-  const vh = window.innerHeight;
-  const below = r.bottom + 8;
-  const top = vh - below - POPOVER_EDGE_PX >= POPOVER_MIN_BELOW_PX ? below : POPOVER_EDGE_PX;
-  return {
-    top,
-    right: Math.max(POPOVER_EDGE_PX, document.documentElement.clientWidth - r.right),
-    maxHeight: Math.max(120, vh - top - POPOVER_EDGE_PX),
-  };
-}
-
-/** Floating tool cluster at the top-right of the drawing: view presets, settings and zoom. */
+/** Floating tool cluster at the bottom-right of the drawing: view presets, zoom and settings. */
 export function ViewTools() {
   const view = useAppStore((s) => s.view);
   const setPreset = useAppStore((s) => s.setPreset);
@@ -57,7 +31,8 @@ export function ViewTools() {
   useLayoutEffect(() => {
     if (!open) return;
     const update = () => {
-      if (triggerRef.current) setPos(popoverPos(triggerRef.current));
+      const t = triggerRef.current;
+      if (t) setPos(placePopover(t.getBoundingClientRect(), { width: document.documentElement.clientWidth, height: window.innerHeight }));
     };
     update();
     window.addEventListener('resize', update);
@@ -133,27 +108,40 @@ export function ViewTools() {
 
   return (
     <div className="view-tools" ref={rootRef}>
+      <div className="view-tools-group view-tools-presets" role="group" aria-label="視角">
+        <button
+          type="button"
+          className="vt-btn vt-btn--text"
+          aria-pressed={view.preset === 'textbook'}
+          aria-label={`3D 視圖：${VIEW_PRESET_LABELS.textbook}`}
+          title={VIEW_PRESET_LABELS.textbook}
+          onClick={() => setPreset('textbook')}
+        >
+          <CubeIcon />
+          3D 視圖
+        </button>
+        <button
+          type="button"
+          className="vt-btn vt-btn--text"
+          aria-pressed={view.preset === 'top'}
+          aria-label="俯視圖（X、Y）"
+          title="俯視圖（X、Y）"
+          onClick={() => setPreset('top')}
+        >
+          <TopViewIcon />
+          俯視圖
+        </button>
+      </div>
       <div className="view-tools-row">
-        <div className="view-tools-group" role="group" aria-label="視角">
-          <button
-            type="button"
-            className="vt-btn"
-            aria-pressed={view.preset === 'textbook'}
-            aria-label={VIEW_PRESET_LABELS.textbook}
-            title={VIEW_PRESET_LABELS.textbook}
-            onClick={() => setPreset('textbook')}
-          >
-            <CubeIcon />
+        <div className="view-tools-group view-tools-zoom" role="group" aria-label="縮放">
+          <button type="button" className="vt-btn" aria-label="放大" title="放大" onClick={() => zoom(ZOOM_STEP)}>
+            <PlusIcon />
           </button>
-          <button
-            type="button"
-            className="vt-btn"
-            aria-pressed={view.preset === 'top'}
-            aria-label="上視圖（X、Y）"
-            title="上視圖（X、Y）"
-            onClick={() => setPreset('top')}
-          >
-            <TopViewIcon />
+          <button type="button" className="vt-btn" aria-label="縮小" title="縮小" onClick={() => zoom(1 / ZOOM_STEP)}>
+            <MinusIcon />
+          </button>
+          <button type="button" className="vt-btn" aria-label="顯示全部物件" title="顯示全部物件" onClick={fitAll}>
+            <FitIcon />
           </button>
         </div>
         <button
@@ -178,7 +166,7 @@ export function ViewTools() {
             ref={popoverRef}
             style={
               pos
-                ? ({ '--pop-top': `${pos.top}px`, '--pop-right': `${pos.right}px`, '--pop-max': `${pos.maxHeight}px` } as CSSProperties)
+                ? ({ '--pop-bottom': `${pos.bottom}px`, '--pop-right': `${pos.right}px`, '--pop-max': `${pos.maxHeight}px` } as CSSProperties)
                 : undefined
             }
           >
@@ -244,18 +232,6 @@ export function ViewTools() {
           </div>,
           document.body,
         )}
-
-      <div className="view-tools-group view-tools-zoom" role="group" aria-label="縮放">
-        <button type="button" className="vt-btn" aria-label="放大" title="放大" onClick={() => zoom(ZOOM_STEP)}>
-          <PlusIcon />
-        </button>
-        <button type="button" className="vt-btn" aria-label="縮小" title="縮小" onClick={() => zoom(1 / ZOOM_STEP)}>
-          <MinusIcon />
-        </button>
-        <button type="button" className="vt-btn" aria-label="顯示全部物件" title="顯示全部物件" onClick={fitAll}>
-          <FitIcon />
-        </button>
-      </div>
     </div>
   );
 }
