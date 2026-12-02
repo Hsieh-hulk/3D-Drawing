@@ -31,7 +31,16 @@ import {
  *   平面 ABC  /  平面 ABCD                         → translucent plane polygon through ≥3 coplanar points
  *   y = x^2  /  x = 3  /  x = sin(y)              → 2D equation (curve on the xy-plane, can extend to 3D)
  */
-export type CommandResult = { ok: true; scene: Scene; message: string } | { ok: false; error: string };
+/** `existingId`: the command was refused because this object is already in the scene. */
+export type CommandResult = { ok: true; scene: Scene; message: string } | { ok: false; error: string; existingId?: string };
+
+function alreadyExists(what: string, existingId: string): CommandResult {
+  return { ok: false, error: `${what} 已存在`, existingId };
+}
+
+const squash = (text: string) => text.replace(/\s+/g, '');
+/** Same text, not merely the same value: retyping 1/2 as 0.5 is an edit of how the coordinate reads. */
+const sameCoordText = (a: Coords, b: Coords) => a.every((c, i) => squash(c.src) === squash(b[i].src));
 
 const NAME = "[A-Z][0-9']*";
 const POINT_RE = new RegExp(`^(${NAME})?\\s*=?\\s*\\((.*)\\)$`);
@@ -90,6 +99,9 @@ export function runCommand(input: string, scene: Scene): CommandResult {
     if (!parsed.ok) return parsed;
     const existing = vectorByName(scene, name);
     if (existing) {
+      if (existing.def.type === 'components' && sameCoordText(existing.def.comps, parsed.coords)) {
+        return alreadyExists(`向量 ${name}`, existing.id);
+      }
       return {
         ok: true,
         message: `已更新向量 ${name}${trigNote(body, '度')}`,
@@ -131,6 +143,8 @@ export function runCommand(input: string, scene: Scene): CommandResult {
     const parsed = parseCoords(m[2]);
     if (name === 'O') {
       if (parsed.ok && parsed.coords.every((c) => c.value === 0)) {
+        const origin = pointByName(scene, 'O');
+        if (origin) return alreadyExists('原點 O', origin.id);
         return { ok: true, scene: withOrigin(scene, 'O'), message: '已加入原點 O' };
       }
       return { ok: false, error: 'O 保留給原點 (0, 0, 0)，請換一個名稱' };
@@ -138,6 +152,7 @@ export function runCommand(input: string, scene: Scene): CommandResult {
     if (!parsed.ok) return parsed;
     const existing = pointByName(scene, name);
     if (existing) {
+      if (sameCoordText(existing.coords, parsed.coords)) return alreadyExists(`點 ${name}`, existing.id);
       return {
         ok: true,
         message: `已更新點 ${name}${trigNote(m[2], '度')}`,
@@ -202,6 +217,9 @@ export function addEquation(scene: Scene, source: string): CommandResult {
   const text = normalizeInput(source).trim();
   const eq = parseEquation(text);
   if (!eq.ok) return eq;
+  const key = (s: string) => squash(s).toLowerCase();
+  const same = equations(scene).find((e) => key(e.source) === key(text));
+  if (same) return alreadyExists(`方程式 ${same.source}`, same.id);
   // Valid but nothing to see near the origin (y = 1000, y = sqrt(-1 - x^2)): say so instead of a blank screen.
   const empty = sampleEquation(eq, 10, 200, 20).length === 0 ? '（在目前範圍內沒有可畫出的點，請檢查式子或縮小畫面）' : '';
   return {
@@ -248,8 +266,8 @@ export function addPointVector(scene: Scene, fromName: string, toName: string): 
   if (!b) return { ok: false, error: missingPoint(toName) };
   if (a.id === b.id) return { ok: false, error: '向量的起點與終點不能相同' };
   if (samePosition(a, b)) return { ok: false, error: `${a.name}、${b.name} 兩點座標相同，無法建立向量` };
-  const dup = vectors(scene).some((v) => v.def.type === 'points' && v.def.from === a.id && v.def.to === b.id);
-  if (dup) return { ok: false, error: `向量 ${a.name}${b.name} 已存在` };
+  const dup = vectors(scene).find((v) => v.def.type === 'points' && v.def.from === a.id && v.def.to === b.id);
+  if (dup) return alreadyExists(`向量 ${a.name}${b.name}`, dup.id);
   return {
     ok: true,
     message: `已新增向量 ${a.name}${b.name}`,
@@ -290,10 +308,10 @@ export function addPlane(scene: Scene, names: string[]): CommandResult {
   // The student's point order is kept for the name (平面 ABC stays ABC); drawing orders the vertices around
   // their centroid (orderPolygon), so "平面 ACBD" still gives a simple polygon.
   const label = pts.map((p) => p.name).join('');
-  const dup = planes(scene).some(
+  const dup = planes(scene).find(
     (pl) => pl.pointIds.length === pts.length && pts.every((p) => pl.pointIds.includes(p.id)),
   );
-  if (dup) return { ok: false, error: `平面 ${label} 已存在` };
+  if (dup) return alreadyExists(`平面 ${label}`, dup.id);
   return {
     ok: true,
     message: `已新增平面 ${label}`,
@@ -321,10 +339,10 @@ export function addSegment(scene: Scene, aName: string, bName: string, infinite:
   if (!b) return { ok: false, error: missingPoint(bName) };
   if (a.id === b.id) return { ok: false, error: `${word}需要兩個不同的點` };
   if (samePosition(a, b)) return { ok: false, error: `${a.name}、${b.name} 兩點座標相同，無法建立${word}` };
-  const dup = segments(scene).some(
+  const dup = segments(scene).find(
     (s) => s.infinite === infinite && ((s.a === a.id && s.b === b.id) || (s.a === b.id && s.b === a.id)),
   );
-  if (dup) return { ok: false, error: `${word} ${a.name}${b.name} 已存在` };
+  if (dup) return alreadyExists(`${word} ${a.name}${b.name}`, dup.id);
   return {
     ok: true,
     message: `已新增${word} ${a.name}${b.name}`,

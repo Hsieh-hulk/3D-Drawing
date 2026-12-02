@@ -17,6 +17,7 @@ export function Viewport() {
   const viewRequestId = useAppStore((s) => s.viewRequestId);
   const scene = useAppStore((s) => s.scene);
   const selectedId = useAppStore((s) => s.selectedId);
+  const flash = useAppStore((s) => s.flash);
   const placeMode = useAppStore((s) => s.placeMode);
   const togglePlaceMode = useAppStore((s) => s.togglePlaceMode);
   const drawTool = useAppStore((s) => s.drawTool);
@@ -114,6 +115,10 @@ export function Viewport() {
   useEffect(() => {
     controllerRef.current?.setDrawTool(drawTool, faceDraft);
   }, [drawTool, faceDraft]);
+
+  useEffect(() => {
+    controllerRef.current?.flash(flash?.id ?? null);
+  }, [flash]);
 
   // Keyboard: Enter finishes the face, Backspace removes the last vertex, Escape cancels / leaves the tool.
   useEffect(() => {

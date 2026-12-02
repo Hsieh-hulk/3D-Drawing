@@ -3,6 +3,7 @@ import { evaluate } from '../model/expr';
 import type { SolidTemplate } from '../model/scene';
 import { TEMPLATES, templateSpec } from '../model/solids';
 import { useAppStore } from '../store/useAppStore';
+import { DuplicateNotice } from './DuplicateNotice';
 import { useFadingFeedback } from './useFadingFeedback';
 
 /** Inserts a solid template; vertices become ordinary named points. */
@@ -25,7 +26,7 @@ export function SolidForm() {
       params[p.key] = r.value;
     }
     const r = addSolid(template, params);
-    setFeedback(r.ok ? { ok: true, text: r.message ?? '完成' } : { ok: false, text: r.error });
+    setFeedback(r.ok ? { ok: true, text: r.message ?? '完成' } : { ok: false, text: r.error, existingId: r.existingId });
   };
 
   return (
@@ -75,6 +76,7 @@ export function SolidForm() {
         <p className="solid-hint">一角放在原點，頂點自動命名，可再用來畫向量或平面。</p>
         <p className={`feedback ${feedback ? (feedback.ok ? 'is-ok' : 'is-error') : ''}${fading ? ' is-fading' : ''}`} aria-live="polite">
           {feedback?.text ?? ''}
+          {feedback?.existingId && <DuplicateNotice id={feedback.existingId} />}
         </p>
       </div>
     </div>

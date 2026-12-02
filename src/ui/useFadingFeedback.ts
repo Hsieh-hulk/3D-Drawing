@@ -1,6 +1,7 @@
 import { useEffect, useState } from 'react';
 
-export type Feedback = { ok: boolean; text: string };
+/** `existingId`: the message is about an object that is already there, and offers to jump to it. */
+export type Feedback = { ok: boolean; text: string; existingId?: string };
 
 const FADE_AFTER_MS = 2500;
 const CLEAR_AFTER_MS = 3100;

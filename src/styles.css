@@ -833,6 +833,38 @@ body {
   box-shadow: 0 0 0 4px var(--accent-soft);
 }
 
+/* Pointing out an object (a refused duplicate). Two identical animations: switching name restarts it. */
+.obj-row.is-flashing-0 {
+  animation: row-flash-0 0.65s ease-in-out 3;
+  outline: 2px solid #e8590c;
+}
+
+.obj-row.is-flashing-1 {
+  animation: row-flash-1 0.65s ease-in-out 3;
+  outline: 2px solid #e8590c;
+}
+
+@keyframes row-flash-0 {
+  50% {
+    background: #ffe8d9;
+  }
+}
+
+@keyframes row-flash-1 {
+  50% {
+    background: #ffe8d9;
+  }
+}
+
+.dup-jump {
+  min-height: var(--tap);
+  margin-left: 8px;
+  border-color: var(--accent);
+  color: var(--accent);
+  background: var(--surface);
+  vertical-align: middle;
+}
+
 .obj-row.is-hidden {
   opacity: 0.55;
 }
@@ -2286,6 +2318,7 @@ summary:focus-visible,
   *::before,
   *::after {
     transition-duration: 0.01ms !important;
+    animation: none !important;
     scroll-behavior: auto !important;
   }
 }

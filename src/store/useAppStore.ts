@@ -27,9 +27,11 @@ import { clampRotateSpeed, loadAutosave, loadAutosaveChecked, loadRotateSpeed, s
 /** Drawing tools in the 3D view: drag point→point to connect, or tap points to outline a face. */
 export type DrawTool = 'line' | 'face' | 'measure' | null;
 
-export type ActionResult = { ok: true; message?: string } | { ok: false; error: string };
+export type ActionResult = { ok: true; message?: string } | { ok: false; error: string; existingId?: string };
 
 const HISTORY_LIMIT = 100;
+/** How long an object stays highlighted after `flashObject`. */
+export const FLASH_MS = 2000;
 
 export const DEFAULT_VIEW: ViewSettings = {
   preset: 'textbook',
@@ -103,6 +105,9 @@ interface AppState {
   ungroupSolid: (id: string) => void;
   clearScene: () => void;
   select: (id: string | null) => void;
+  /** Object being pointed out on the drawing and in the list; `nonce` restarts it when asked again. */
+  flash: { id: string; nonce: number } | null;
+  flashObject: (id: string) => void;
   /** A tap in the measure tool: picks `id` (a third pick starts over); null clears the picks. */
   pickMeasure: (id: string | null) => void;
 
@@ -172,6 +177,13 @@ export const useAppStore = create<AppState>((set, get) => {
   };
   /** Drops the selection when the selected object no longer exists. */
   const validSelection = (scene: Scene, id: string | null) => (id && scene.objects.some((o) => o.id === id) ? id : null);
+  let flashTimer: ReturnType<typeof setTimeout> | undefined;
+  let flashCount = 0;
+  /** A refused duplicate points at the object that is already there. */
+  const pointOut = <R extends { ok: boolean; existingId?: string }>(r: R): R => {
+    if (!r.ok && r.existingId) get().flashObject(r.existingId);
+    return r;
+  };
 
   return {
     view: { ...DEFAULT_VIEW, ...saved?.view },
@@ -179,6 +191,7 @@ export const useAppStore = create<AppState>((set, get) => {
     rotateSpeed: loadRotateSpeed(),
     scene: saved?.scene ?? EMPTY_SCENE,
     selectedId: null,
+    flash: null,
     placeMode: false,
     drawTool: null,
     faceDraft: [],
@@ -234,7 +247,7 @@ export const useAppStore = create<AppState>((set, get) => {
       const b = findPoint(scene, bId);
       const r: ActionResult = !a || !b ? { ok: false, error: '找不到這個點' } : (() => {
         const c = addSegment(scene, a.name, b.name, false);
-        if (!c.ok) return c;
+        if (!c.ok) return pointOut(c);
         commit(c.scene);
         return { ok: true, message: c.message };
       })();
@@ -264,7 +277,7 @@ export const useAppStore = create<AppState>((set, get) => {
       const c = names.length < 3 ? ({ ok: false, error: '至少要點選 3 個點才能建立平面' } as const) : addPlane(scene, names);
       if (!c.ok) {
         set({ toolMessage: { ok: false, text: c.error } });
-        return c;
+        return pointOut(c);
       }
       commit(c.scene, { faceDraft: [], toolMessage: { ok: true, text: c.message } });
       return { ok: true, message: c.message };
@@ -281,7 +294,7 @@ export const useAppStore = create<AppState>((set, get) => {
 
     runCommand: (input) => {
       const r = runCommand(input, get().scene);
-      if (!r.ok) return r;
+      if (!r.ok) return pointOut(r);
       commit(r.scene);
       return { ok: true, message: r.message };
     },
@@ -318,7 +331,7 @@ export const useAppStore = create<AppState>((set, get) => {
 
     addSolid: (template, params) => {
       const r = createSolid(get().scene, template, params);
-      if (!r.ok) return r;
+      if (!r.ok) return pointOut(r);
       commit(r.scene);
       return { ok: true, message: r.message };
     },
@@ -355,6 +368,12 @@ export const useAppStore = create<AppState>((set, get) => {
     },
 
     select: (id) => set({ selectedId: id }),
+
+    flashObject: (id) => {
+      clearTimeout(flashTimer);
+      set({ flash: { id, nonce: ++flashCount } });
+      flashTimer = setTimeout(() => set({ flash: null }), FLASH_MS);
+    },
 
     addPointAt: (pos) => {
       const { scene, view } = get();

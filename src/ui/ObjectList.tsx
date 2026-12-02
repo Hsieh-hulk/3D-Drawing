@@ -219,6 +219,7 @@ function Row({ obj, children }: { obj: SceneObject; children: ReactNode }) {
   const selectedId = useAppStore((s) => s.selectedId);
   const select = useAppStore((s) => s.select);
   const selected = selectedId === obj.id;
+  const flash = useAppStore((s) => (s.flash?.id === obj.id ? s.flash.nonce : 0));
   const nested = useContext(NestedContext);
   const ref = useRef<HTMLLIElement>(null);
   const tab = usePanelStore((s) => s.tab);
@@ -228,10 +229,13 @@ function Row({ obj, children }: { obj: SceneObject; children: ReactNode }) {
       ref.current.scrollIntoView({ block: 'nearest', behavior: 'smooth' });
     }
   }, [selected, tab]);
+  useEffect(() => {
+    if (flash) ref.current?.scrollIntoView({ block: 'nearest', behavior: 'smooth' });
+  }, [flash, tab]);
   return (
     <li
       ref={ref}
-      className={`obj-row${nested ? ' obj-row--nested' : ''}${selected ? ' is-selected' : ''}${obj.visible ? '' : ' is-hidden'}`}
+      className={`obj-row${nested ? ' obj-row--nested' : ''}${selected ? ' is-selected' : ''}${obj.visible ? '' : ' is-hidden'}${flash ? ` is-flashing-${flash % 2}` : ''}`}
       // Keyboard users select a row with Tab + Enter/Space (then Delete removes it, like a click).
       tabIndex={0}
       onClick={(e) => {

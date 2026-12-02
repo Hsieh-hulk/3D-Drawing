@@ -3,6 +3,7 @@ import { createPortal } from 'react-dom';
 import { nextPointName } from '../model/scene';
 import { readStorage, writeStorage } from '../store/persistence';
 import { useAppStore } from '../store/useAppStore';
+import { DuplicateNotice } from './DuplicateNotice';
 import { applyKey, type KeypadAction } from './keypadEdit';
 import { NumericKeypad } from './NumericKeypad';
 import { runCommand as previewCommand } from '../model/commands';
@@ -115,6 +116,10 @@ export function QuickInput() {
     if (r.ok) {
       setFeedback({ ok: true, text: r.message ?? '完成' });
       setText('');
+    } else if (r.existingId) {
+      // Keep the text, selected, so typing replaces it.
+      setFeedback({ ok: false, text: r.error, existingId: r.existingId });
+      requestAnimationFrame(() => inputRef.current?.select());
     } else {
       // Say which character is wrong, and select it so typing replaces it.
       const span = locateError(text, r.error);
@@ -192,8 +197,14 @@ export function QuickInput() {
             if (lines.length < 2) return;
             e.preventDefault();
             let done = 0;
+            let skipped = 0;
             for (const [i, line] of lines.entries()) {
               const r = runCommand(line);
+              // A line that is already in the drawing does not stop the rest of the paste.
+              if (!r.ok && r.existingId) {
+                skipped++;
+                continue;
+              }
               if (!r.ok) {
                 setText(line);
                 setFeedback({ ok: false, text: `已加入 ${done} 筆；第 ${i + 1} 行「${line}」：${r.error}` });
@@ -202,7 +213,7 @@ export function QuickInput() {
               done++;
             }
             setText('');
-            setFeedback({ ok: true, text: `已逐行加入 ${done} 筆` });
+            setFeedback({ ok: true, text: `已逐行加入 ${done} 筆${skipped ? `，略過 ${skipped} 筆重複` : ''}` });
           }}
         />
         {/* Inline next to the field (not floating), so it never covers the object list. */}
@@ -243,6 +254,7 @@ export function QuickInput() {
 
       <p id="quick-feedback" className={`feedback ${feedback ? (feedback.ok ? 'is-ok' : 'is-error') : ''}${fading ? ' is-fading' : ''}`} aria-live="polite">
         {feedback?.text ?? ''}
+        {feedback?.existingId && <DuplicateNotice id={feedback.existingId} />}
       </p>
 
       <div className="chip-row" role="group" aria-label="範例（填入輸入框）">
