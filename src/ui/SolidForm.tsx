@@ -29,8 +29,7 @@ export function SolidForm() {
   };
 
   return (
-    <details className="solid-form">
-      <summary>幾何體模板</summary>
+    <div className="solid-form">
       <div className="solid-body">
         <label className="solid-row">
           <span className="solid-label">類型</span>
@@ -78,6 +77,6 @@ export function SolidForm() {
           {feedback?.text ?? ''}
         </p>
       </div>
-    </details>
+    </div>
   );
 }

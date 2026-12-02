@@ -245,6 +245,14 @@ export function QuickInput() {
         {feedback?.text ?? ''}
       </p>
 
+      <div className="chip-row" role="group" aria-label="範例（填入輸入框）">
+        {EXAMPLES.map((ex) => (
+          <button key={ex} type="button" className="chip" onClick={() => changeText(ex)}>
+            {ex}
+          </button>
+        ))}
+      </div>
+
       <details className="examples">
         <summary>輸入格式說明</summary>
         <ul>
@@ -276,14 +284,6 @@ export function QuickInput() {
             <b>三角函數單位</b>：點座標用「度」，sin(30) = 0.5；方程式用「弧度」，y = sin(x)。可寫 30°、deg(30) 或 rad(π/6) 指定單位
           </li>
         </ul>
-        <p className="chip-hint">點範例會填入輸入框，再按「新增」。</p>
-        <div className="chip-row">
-          {EXAMPLES.map((ex) => (
-            <button key={ex} type="button" className="chip" onClick={() => changeText(ex)}>
-              {ex}
-            </button>
-          ))}
-        </div>
       </details>
     </section>
   );

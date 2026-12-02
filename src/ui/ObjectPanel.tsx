@@ -5,6 +5,7 @@ import { useAppStore } from '../store/useAppStore';
 import { ConnectForm } from './ConnectForm';
 import { ChevronIcon } from './icons';
 import { ObjectList } from './ObjectList';
+import { PANEL_TABS, usePanelStore } from './panelTab';
 import { QuickInput } from './QuickInput';
 import { SolidForm } from './SolidForm';
 
@@ -13,11 +14,13 @@ function projectFileName(now = new Date()): string {
   return `空間向量繪圖_${now.getFullYear()}${pad(now.getMonth() + 1)}${pad(now.getDate())}-${pad(now.getHours())}${pad(now.getMinutes())}.json`;
 }
 
-/** Side panel (bottom sheet on narrow screens) with input, project files and the object list. */
+/** Side panel (bottom sheet on narrow screens): one tab at a time — input, templates, or the object list. */
 export function ObjectPanel() {
   const objectCount = useAppStore((s) => s.scene.objects.length);
   const hasObjects = objectCount > 0;
-  const [collapsed, setCollapsed] = useState(false);
+  const tab = usePanelStore((s) => s.tab);
+  const collapsed = usePanelStore((s) => s.collapsed);
+  const setCollapsed = usePanelStore((s) => s.setCollapsed);
   const clearScene = useAppStore((s) => s.clearScene);
   const loadProjectText = useAppStore((s) => s.loadProjectText);
   const fileRef = useRef<HTMLInputElement>(null);
@@ -73,7 +76,7 @@ export function ObjectPanel() {
     if (!d || d.id !== e.pointerId) return;
     dragRef.current = null;
     if (!d.moved) {
-      setCollapsed((c) => !c); // plain tap keeps the old open/close toggle
+      setCollapsed(!collapsed); // plain tap keeps the old open/close toggle
       return;
     }
     // Released near the bottom: snap to collapsed. Otherwise stay exactly where it was let go.
@@ -106,6 +109,7 @@ export function ObjectPanel() {
       className={`panel${collapsed ? ' is-collapsed' : ''}${sheetH !== null && !collapsed ? ' has-custom-height' : ''}`}
       style={sheetH !== null ? ({ '--sheet-h': `${sheetH}px` } as React.CSSProperties) : undefined}
       aria-label="輸入與物件"
+      data-tab={tab}
     >
       {/* Only visible in the stacked phone / portrait-iPad layout (see styles.css). Drag to resize, tap to toggle. */}
       <button
@@ -121,56 +125,17 @@ export function ObjectPanel() {
         onKeyDown={(e) => {
           if (e.key === 'Enter' || e.key === ' ') {
             e.preventDefault();
-            setCollapsed((c) => !c);
+            setCollapsed(!collapsed);
           }
         }}
       >
-        輸入與物件
+        {PANEL_TABS.find((t) => t.value === tab)?.label}
         <span className="panel-handle-count">{objectCount} 個物件</span>
         <span className="visually-hidden">{collapsed ? '（點一下展開）' : '（點一下收合，讓圖變大）'}</span>
         <ChevronIcon up={collapsed} />
       </button>
       <div className="panel-body" id="panel-body">
-        <QuickInput />
-        <ConnectForm />
-        <SolidForm />
-        <div className="panel-heading">
-          <h2 className="panel-title">物件</h2>
-          <div className="panel-actions">
-            <button type="button" className="btn btn-small btn-ghost" onClick={() => fileRef.current?.click()} title="開啟之前儲存的 .json 專案檔">
-              開啟
-            </button>
-            <button type="button" className="btn btn-small btn-ghost" onClick={save} title="把目前的圖存成 .json 專案檔，之後可再開啟編輯">
-              儲存
-            </button>
-            {hasObjects && (
-              <button
-                type="button"
-                className="btn btn-small btn-ghost"
-                onClick={() => {
-                  if (window.confirm('確定要清除所有物件嗎？（可按復原救回）')) clearScene();
-                }}
-              >
-                全部清除
-              </button>
-            )}
-          </div>
-          <input
-            ref={fileRef}
-            type="file"
-            accept=".json,application/json"
-            hidden
-            onChange={(e) => {
-              void open(e.target.files?.[0]);
-              e.target.value = '';
-            }}
-          />
-        </div>
-        {fileMsg && (
-          <p className={`feedback ${fileMsg.ok ? 'is-ok' : 'is-error'}`} role="status">
-            {fileMsg.text}
-          </p>
-        )}
+        {/* Saving problems matter on every tab. */}
         {storageNotice && (
           <div className="tab-conflict" role="alert">
             <p>{storageNotice}</p>
@@ -194,14 +159,62 @@ export function ObjectPanel() {
             </div>
           </div>
         )}
-        {storageStatus === 'ok' ? (
-          <p className="autosave-note">會自動存在這台裝置的瀏覽器中；要換裝置請用「儲存」。</p>
-        ) : (
+        {storageStatus !== 'ok' && (
           <p className="autosave-note is-error" role="alert">
             無法自動儲存（瀏覽器封鎖儲存或空間已滿），請按「儲存」下載 .json 備份。
           </p>
         )}
-        <ObjectList />
+        {/* Tabs stay mounted: QuickInput owns the on-screen keyboard, which types into fields on every tab. */}
+        <section className="panel-tab" aria-label="輸入" hidden={tab !== 'input'}>
+          <h2 className="panel-title">向量與坐標輸入</h2>
+          <QuickInput />
+          <ConnectForm />
+        </section>
+        <section className="panel-tab" aria-label="模板" hidden={tab !== 'templates'}>
+          <h2 className="panel-title">幾何體模板</h2>
+          <SolidForm />
+        </section>
+        <section className="panel-tab" aria-label="物件" hidden={tab !== 'objects'}>
+          <div className="panel-heading">
+            <h2 className="panel-title">物件</h2>
+            <div className="panel-actions">
+              <button type="button" className="btn btn-small btn-ghost" onClick={() => fileRef.current?.click()} title="開啟之前儲存的 .json 專案檔">
+                開啟
+              </button>
+              <button type="button" className="btn btn-small btn-ghost" onClick={save} title="把目前的圖存成 .json 專案檔，之後可再開啟編輯">
+                儲存
+              </button>
+              {hasObjects && (
+                <button
+                  type="button"
+                  className="btn btn-small btn-ghost"
+                  onClick={() => {
+                    if (window.confirm('確定要清除所有物件嗎？（可按復原救回）')) clearScene();
+                  }}
+                >
+                  全部清除
+                </button>
+              )}
+            </div>
+            <input
+              ref={fileRef}
+              type="file"
+              accept=".json,application/json"
+              hidden
+              onChange={(e) => {
+                void open(e.target.files?.[0]);
+                e.target.value = '';
+              }}
+            />
+          </div>
+          {fileMsg && (
+            <p className={`feedback ${fileMsg.ok ? 'is-ok' : 'is-error'}`} role="status">
+              {fileMsg.text}
+            </p>
+          )}
+          {storageStatus === 'ok' && <p className="autosave-note">會自動存在這台裝置的瀏覽器中；要換裝置請用「儲存」。</p>}
+          <ObjectList />
+        </section>
       </div>
     </aside>
   );

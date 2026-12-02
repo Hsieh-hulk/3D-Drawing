@@ -1,7 +1,9 @@
 import { useEffect, useRef, useState } from 'react';
 import { useAppStore } from '../store/useAppStore';
 import { isTouchPrimary } from '../ui/device';
+import { FaceToolIcon, LineToolIcon, MeasureToolIcon, PlacePointIcon } from '../ui/icons';
 import { MeasureTool } from '../ui/MeasureCard';
+import { usePanelStore } from '../ui/panelTab';
 import { SceneController } from './SceneController';
 import { viewportRegistry } from './viewportRegistry';
 
@@ -44,7 +46,12 @@ export function Viewport() {
     let controller: SceneController;
     try {
       controller = new SceneController(container, {
-        onSelect: (id) => (store().drawTool === 'measure' ? store().pickMeasure(id) : store().select(id)),
+        onSelect: (id) => {
+          const s = store();
+          if (s.drawTool === 'measure') s.pickMeasure(id);
+          else s.select(id);
+          usePanelStore.getState().revealSelection(id, s);
+        },
         onDragStart: () => store().beginDrag(),
         onDragMove: (id, pos) => store().movePointLive(id, pos),
         onDragCancel: () => store().cancelDrag(),
@@ -182,7 +189,8 @@ export function Viewport() {
           onClick={togglePlaceMode}
           title="開啟後，點一下畫面空白處就會在 xy 平面上新增一個點"
         >
-          {placeMode ? '放點中' : '＋ 放點'}
+          <PlacePointIcon />
+          {placeMode ? '放點中' : '放點'}
         </button>
         <button
           type="button"
@@ -191,7 +199,8 @@ export function Viewport() {
           onClick={() => setDrawTool('line')}
           title="開啟後，從一個點拖到另一個點就會畫出線段"
         >
-          ╱ 拉線
+          <LineToolIcon />
+          拉線
         </button>
         <button
           type="button"
@@ -200,7 +209,8 @@ export function Viewport() {
           onClick={() => setDrawTool('face')}
           title="開啟後，依序點選 3 個以上的點圍出平面"
         >
-          ▱ 建面
+          <FaceToolIcon />
+          建面
         </button>
         <button
           type="button"
@@ -209,7 +219,8 @@ export function Viewport() {
           onClick={() => setDrawTool('measure')}
           title="開啟後，直接在圖上點選物件量測距離與夾角"
         >
-          ↔ 量測
+          <MeasureToolIcon />
+          量測
         </button>
         {drawTool === 'face' && faceDraft.length > 0 && (
           <>

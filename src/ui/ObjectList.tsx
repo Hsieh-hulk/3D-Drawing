@@ -28,6 +28,7 @@ import { useAppStore, type ActionResult } from '../store/useAppStore';
 import { canRemove, confirmRemove } from './confirmRemove';
 import { MeasureCard } from './MeasureCard';
 import { ExpandIcon, EyeIcon, EyeOffIcon, GuidesIcon, LockIcon, TrashIcon, UngroupIcon } from './icons';
+import { usePanelStore } from './panelTab';
 
 /** True for rows drawn under a solid (indented). */
 const NestedContext = createContext(false);
@@ -220,12 +221,13 @@ function Row({ obj, children }: { obj: SceneObject; children: ReactNode }) {
   const selected = selectedId === obj.id;
   const nested = useContext(NestedContext);
   const ref = useRef<HTMLLIElement>(null);
-  // Selecting in the 3D view reveals the matching row in the list.
+  const tab = usePanelStore((s) => s.tab);
+  // Selecting in the 3D view reveals the matching row in the list (again when the object tab comes forward).
   useEffect(() => {
     if (selected && ref.current && !ref.current.contains(document.activeElement)) {
       ref.current.scrollIntoView({ block: 'nearest', behavior: 'smooth' });
     }
-  }, [selected]);
+  }, [selected, tab]);
   return (
     <li
       ref={ref}
@@ -542,7 +544,7 @@ export function ObjectList() {
     return (
       <div className="panel-empty">
         <p>尚未加入任何物件。</p>
-        <p className="panel-empty-sub">在上方輸入 A(1, 2, 3) 後按「新增」，就會畫出點 A。</p>
+        <p className="panel-empty-sub">到「輸入」分頁輸入 A(1, 2, 3) 後按「新增」，就會畫出點 A。</p>
       </div>
     );
   }

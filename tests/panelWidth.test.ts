@@ -8,8 +8,8 @@ describe('clampPanelWidth', () => {
     expect(clampPanelWidth(400.4, 1600)).toBe(400);
   });
 
-  it('leaves the drawing at least 360px on a narrow window', () => {
-    expect(clampPanelWidth(560, 900)).toBe(900 - 360 - 36);
+  it('leaves the drawing at least 360px beside the navigation rail on a narrow window', () => {
+    expect(clampPanelWidth(560, 900)).toBe(900 - 360 - 80);
   });
 
   it('never goes below the minimum, even on a tiny window or with NaN', () => {
