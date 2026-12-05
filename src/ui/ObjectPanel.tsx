@@ -8,6 +8,7 @@ import { ObjectList } from './ObjectList';
 import { PANEL_TABS, usePanelStore } from './panelTab';
 import { QuickInput } from './QuickInput';
 import { SolidForm } from './SolidForm';
+import { useFadingFeedback } from './useFadingFeedback';
 
 function projectFileName(now = new Date()): string {
   const pad = (n: number) => String(n).padStart(2, '0');
@@ -16,6 +17,8 @@ function projectFileName(now = new Date()): string {
 
 /** Side panel (bottom sheet on narrow screens): one tab at a time — input with the object list, or templates. */
 export function ObjectPanel() {
+  // Shared by the typed input and 「連接兩點」: both report in the pinned line, which stays in view.
+  const quick = useFadingFeedback();
   const objectCount = useAppStore((s) => s.scene.objects.length);
   const hasObjects = objectCount > 0;
   const tab = usePanelStore((s) => s.tab);
@@ -166,8 +169,8 @@ export function ObjectPanel() {
         )}
         {/* Tabs stay mounted: QuickInput owns the on-screen keyboard, which types into fields on every tab. */}
         <section className="panel-tab" aria-label="輸入" hidden={tab !== 'input'}>
-          <QuickInput />
-          <ConnectForm />
+          <QuickInput {...quick} />
+          <ConnectForm setFeedback={quick.setFeedback} />
           <div className="panel-heading">
             <h2 className="panel-title">物件</h2>
             <div className="panel-actions">

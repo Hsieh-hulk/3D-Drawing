@@ -2450,10 +2450,27 @@ summary:focus-visible,
   }
 }
 
-/* Where 完成／取消 wrap to a second line, the face tool's message sits below them. */
-@container stage (max-height: 600px) and (max-width: 399px) {
+/*
+ * Where 完成／取消 wrap to a second line (drawings narrower than about 420px), the face tool's message sits
+ * below them, on the left so it stays clear of the view buttons in the bottom-right corner.
+ */
+@container stage (max-height: 600px) and (max-width: 459px) {
   .stage:has(.face-actions) .viewport-toast {
     top: 132px;
+    left: 16px;
+    transform: none;
+    max-width: calc(100% - 130px);
+    border-radius: 14px;
+  }
+}
+
+/* Side by side, the panel's edge tab sits on the drawing's left side: the message starts past it. */
+@media (min-width: 1024px), (min-width: 768px) and (orientation: landscape) {
+  @container stage (max-height: 600px) and (max-width: 459px) {
+    .stage:has(.face-actions) .viewport-toast {
+      left: 44px;
+      max-width: calc(100% - 158px);
+    }
   }
 }
 

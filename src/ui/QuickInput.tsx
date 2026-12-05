@@ -11,7 +11,7 @@ import { locateError } from '../model/errorLocate';
 import { isMeasurable } from '../model/measure';
 import { overlayHighlight } from '../model/measureOverlay';
 import { viewportRegistry } from '../render3d/viewportRegistry';
-import { useFadingFeedback } from './useFadingFeedback';
+import type { useFadingFeedback } from './useFadingFeedback';
 
 const MODE_KEY = 'quickInput.keypadMode';
 
@@ -45,12 +45,11 @@ const TriangleIcon = ({ up }: { up: boolean }) => (
   </svg>
 );
 
-export function QuickInput() {
+export function QuickInput({ feedback, fading, setFeedback }: ReturnType<typeof useFadingFeedback>) {
   const runCommand = useAppStore((s) => s.runCommand);
   const scene = useAppStore((s) => s.scene);
   const [text, setText] = useState('');
   const [keypad, setKeypad] = useState(loadKeypadMode);
-  const { feedback, fading, setFeedback } = useFadingFeedback();
   const inputRef = useRef<HTMLInputElement>(null);
   /** Field (other than the quick input) the student is editing; the on-screen keyboard types into it. */
   const otherRef = useRef<HTMLInputElement | null>(null);
