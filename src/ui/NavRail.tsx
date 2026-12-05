@@ -1,10 +1,9 @@
-import { AppIcon, InputIcon, ObjectsIcon, TemplatesIcon } from './icons';
+import { AppIcon, InputIcon, TemplatesIcon } from './icons';
 import { PANEL_TABS, usePanelStore, type PanelTab } from './panelTab';
 
 const ICONS: Record<PanelTab, () => React.JSX.Element> = {
   input: InputIcon,
   templates: TemplatesIcon,
-  objects: ObjectsIcon,
 };
 
 /** Far-left rail (a bottom tab bar in the stacked layouts): one tab of the panel at a time. */

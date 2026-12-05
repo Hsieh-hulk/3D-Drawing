@@ -192,50 +192,50 @@ export function Viewport() {
           className={`btn place-btn${placeMode ? ' is-on' : ''}`}
           aria-pressed={placeMode}
           onClick={togglePlaceMode}
-          title="開啟後，點一下畫面空白處就會在 xy 平面上新增一個點"
+          title="放點：開啟後，點一下畫面空白處就會在 xy 平面上新增一個點"
         >
           <PlacePointIcon />
-          {placeMode ? '放點中' : '放點'}
+          <span>{placeMode ? '放點中' : '放點'}</span>
         </button>
         <button
           type="button"
           className={`btn place-btn${drawTool === 'line' ? ' is-on' : ''}`}
           aria-pressed={drawTool === 'line'}
           onClick={() => setDrawTool('line')}
-          title="開啟後，從一個點拖到另一個點就會畫出線段"
+          title="拉線：開啟後，從一個點拖到另一個點就會畫出線段"
         >
           <LineToolIcon />
-          拉線
+          <span>拉線</span>
         </button>
         <button
           type="button"
           className={`btn place-btn${drawTool === 'face' ? ' is-on' : ''}`}
           aria-pressed={drawTool === 'face'}
           onClick={() => setDrawTool('face')}
-          title="開啟後，依序點選 3 個以上的點圍出平面"
+          title="建面：開啟後，依序點選 3 個以上的點圍出平面"
         >
           <FaceToolIcon />
-          建面
+          <span>建面</span>
         </button>
         <button
           type="button"
           className={`btn place-btn${drawTool === 'measure' ? ' is-on' : ''}`}
           aria-pressed={drawTool === 'measure'}
           onClick={() => setDrawTool('measure')}
-          title="開啟後，直接在圖上點選物件量測距離與夾角"
+          title="量測：開啟後，直接在圖上點選物件量測距離與夾角"
         >
           <MeasureToolIcon />
-          量測
+          <span>量測</span>
         </button>
         {drawTool === 'face' && faceDraft.length > 0 && (
-          <>
+          <div className="face-actions">
             <button type="button" className="btn place-btn" onClick={() => finishFace()} disabled={faceDraft.length < 3}>
               完成（{faceDraft.length} 點）
             </button>
             <button type="button" className="btn place-btn" onClick={cancelFace}>
               取消
             </button>
-          </>
+          </div>
         )}
       </div>
       {drawTool === 'measure' && <MeasureTool />}

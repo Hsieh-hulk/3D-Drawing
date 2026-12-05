@@ -1,12 +1,11 @@
 import { create } from 'zustand';
 import { readStorage, writeStorage } from '../store/persistence';
 
-export type PanelTab = 'input' | 'templates' | 'objects';
+export type PanelTab = 'input' | 'templates';
 
 export const PANEL_TABS: { value: PanelTab; label: string }[] = [
   { value: 'input', label: '輸入' },
   { value: 'templates', label: '模板' },
-  { value: 'objects', label: '物件' },
 ];
 
 const TAB_KEY = 'panel.tab';
@@ -23,6 +22,8 @@ interface PanelState {
   open: boolean;
   /** Bottom sheet folded down to its handle (stacked layout). */
   collapsed: boolean;
+  /** Counts picks on the drawing, so a folded list section reopens even when the same object is tapped again. */
+  revealCount: number;
   /** The student chose a tab: show it, unfolding whatever hides it. */
   showTab: (tab: PanelTab) => void;
   /** An object was tapped on the drawing: bring its row forward, without moving the drawing under the finger. */
@@ -38,6 +39,7 @@ export const usePanelStore = create<PanelState>()((set, get) => {
     tab: parseStoredTab(readStorage(TAB_KEY)),
     open: readStorage(OPEN_KEY) !== '0',
     collapsed: false,
+    revealCount: 0,
     showTab: (tab) => {
       keepTab(tab);
       keepOpen(true);
@@ -45,8 +47,8 @@ export const usePanelStore = create<PanelState>()((set, get) => {
     },
     revealSelection: (id, { drawTool, placeMode }) => {
       if (!id || drawTool || placeMode) return;
-      keepTab('objects');
-      set({ tab: 'objects' });
+      keepTab('input');
+      set({ tab: 'input', revealCount: get().revealCount + 1 });
     },
     toggleOpen: () => {
       const open = !get().open;

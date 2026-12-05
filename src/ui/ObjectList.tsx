@@ -27,6 +27,7 @@ import {
 import { useAppStore, type ActionResult } from '../store/useAppStore';
 import { canRemove, confirmRemove } from './confirmRemove';
 import { MeasureCard } from './MeasureCard';
+import { useSectionStore, type SectionKey } from './objectSections';
 import { ExpandIcon, EyeIcon, EyeOffIcon, GuidesIcon, LockIcon, TrashIcon, UngroupIcon } from './icons';
 import { usePanelStore } from './panelTab';
 
@@ -521,14 +522,28 @@ function SolidGroupRows({ group }: { group: SolidGroup }) {
   );
 }
 
-function Section({ title, count, children }: { title: string; count: number; children: ReactNode }) {
+/** One kind of object under a title that folds it away. `ids` are all objects listed inside. */
+function Section(props: { id: SectionKey; title: string; count: number; ids: string[]; children: ReactNode }) {
+  const { id, title, count, ids, children } = props;
+  const isOpen = useSectionStore((s) => !s.closed.includes(id));
+  const toggle = useSectionStore((s) => s.toggle);
+  const open = useSectionStore((s) => s.open);
+  const picked = useAppStore((s) => (s.selectedId && ids.includes(s.selectedId) ? s.selectedId : null));
+  const flash = useAppStore((s) => (s.flash && ids.includes(s.flash.id) ? s.flash.nonce : 0));
+  const reveal = usePanelStore((s) => s.revealCount);
+  // An object picked on the drawing, or pointed out as a duplicate, must not stay folded away.
+  useEffect(() => {
+    if (picked || flash) open(id);
+  }, [picked, flash, reveal, open, id]);
   if (count === 0) return null;
   return (
     <section className="obj-section">
       <h3 className="obj-section-title">
-        {title} <span className="count">{count}</span>
+        <button type="button" className="obj-section-toggle" aria-expanded={isOpen} onClick={() => toggle(id)}>
+          <ExpandIcon open={isOpen} /> {title} <span className="count">{count}</span>
+        </button>
       </h3>
-      <ul className="obj-list">{children}</ul>
+      {isOpen && <ul className="obj-list">{children}</ul>}
     </section>
   );
 }
@@ -544,48 +559,51 @@ export function ObjectList() {
   const pls = free(planes(scene));
   const eqs = equations(scene);
 
+  const ids = (list: SceneObject[]) => list.map((o) => o.id);
+  const solidIds = groups.flatMap((g) => ids([g.solid, ...g.vertices, ...g.derived]));
+
   if (scene.objects.length === 0) {
     return (
       <div className="panel-empty">
         <p>尚未加入任何物件。</p>
-        <p className="panel-empty-sub">到「輸入」分頁輸入 A(1, 2, 3) 後按「新增」，就會畫出點 A。</p>
+        <p className="panel-empty-sub">在上方輸入 A(1, 2, 3) 後按「新增」，就會畫出點 A。</p>
       </div>
     );
   }
 
   return (
     <>
-      <Section title="方程式" count={eqs.length}>
+      <Section id="equations" title="方程式" count={eqs.length} ids={ids(eqs)}>
         {eqs.map((eq) => (
           <EquationRow key={eq.id} eq={eq} />
         ))}
       </Section>
 
-      <Section title="幾何體" count={groups.length}>
+      <Section id="solids" title="幾何體" count={groups.length} ids={solidIds}>
         {groups.map((g) => (
           <SolidGroupRows key={g.solid.id} group={g} />
         ))}
       </Section>
 
-      <Section title="平面" count={pls.length}>
+      <Section id="planes" title="平面" count={pls.length} ids={ids(pls)}>
         {pls.map((pl) => (
           <PlaneRow key={pl.id} pl={pl} />
         ))}
       </Section>
 
-      <Section title="點" count={pts.length}>
+      <Section id="points" title="點" count={pts.length} ids={ids(pts)}>
         {pts.map((p) => (
           <PointRow key={p.id} p={p} />
         ))}
       </Section>
 
-      <Section title="向量" count={vecs.length}>
+      <Section id="vectors" title="向量" count={vecs.length} ids={ids(vecs)}>
         {vecs.map((v) => (
           <VectorRow key={v.id} v={v} />
         ))}
       </Section>
 
-      <Section title="線段／直線" count={segs.length}>
+      <Section id="segments" title="線段／直線" count={segs.length} ids={ids(segs)}>
         {segs.map((sg) => (
           <SegmentRow key={sg.id} s={sg} />
         ))}

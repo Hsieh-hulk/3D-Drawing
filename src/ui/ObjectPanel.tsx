@@ -8,14 +8,17 @@ import { ObjectList } from './ObjectList';
 import { PANEL_TABS, usePanelStore } from './panelTab';
 import { QuickInput } from './QuickInput';
 import { SolidForm } from './SolidForm';
+import { useFadingFeedback } from './useFadingFeedback';
 
 function projectFileName(now = new Date()): string {
   const pad = (n: number) => String(n).padStart(2, '0');
   return `空間向量繪圖_${now.getFullYear()}${pad(now.getMonth() + 1)}${pad(now.getDate())}-${pad(now.getHours())}${pad(now.getMinutes())}.json`;
 }
 
-/** Side panel (bottom sheet on narrow screens): one tab at a time — input, templates, or the object list. */
+/** Side panel (bottom sheet on narrow screens): one tab at a time — input with the object list, or templates. */
 export function ObjectPanel() {
+  // Shared by the typed input and 「連接兩點」: both report in the pinned line, which stays in view.
+  const quick = useFadingFeedback();
   const objectCount = useAppStore((s) => s.scene.objects.length);
   const hasObjects = objectCount > 0;
   const tab = usePanelStore((s) => s.tab);
@@ -166,15 +169,8 @@ export function ObjectPanel() {
         )}
         {/* Tabs stay mounted: QuickInput owns the on-screen keyboard, which types into fields on every tab. */}
         <section className="panel-tab" aria-label="輸入" hidden={tab !== 'input'}>
-          <h2 className="panel-title">向量與坐標輸入</h2>
-          <QuickInput />
-          <ConnectForm />
-        </section>
-        <section className="panel-tab" aria-label="模板" hidden={tab !== 'templates'}>
-          <h2 className="panel-title">幾何體模板</h2>
-          <SolidForm />
-        </section>
-        <section className="panel-tab" aria-label="物件" hidden={tab !== 'objects'}>
+          <QuickInput {...quick} />
+          <ConnectForm setFeedback={quick.setFeedback} />
           <div className="panel-heading">
             <h2 className="panel-title">物件</h2>
             <div className="panel-actions">
@@ -214,6 +210,10 @@ export function ObjectPanel() {
           )}
           {storageStatus === 'ok' && <p className="autosave-note">會自動存在這台裝置的瀏覽器中；要換裝置請用「儲存」。</p>}
           <ObjectList />
+        </section>
+        <section className="panel-tab" aria-label="模板" hidden={tab !== 'templates'}>
+          <h2 className="panel-title">幾何體模板</h2>
+          <SolidForm />
         </section>
       </div>
     </aside>
