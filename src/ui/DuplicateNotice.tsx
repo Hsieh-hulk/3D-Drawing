@@ -16,7 +16,7 @@ export function DuplicateNotice({ id }: { id: string }) {
         type="button"
         className="btn btn-small dup-jump"
         onClick={() => {
-          showTab('objects');
+          showTab('input');
           select(id);
           flashObject(id);
         }}

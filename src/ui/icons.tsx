@@ -159,13 +159,6 @@ export const TemplatesIcon = () => (
   </svg>
 );
 
-export const ObjectsIcon = () => (
-  <svg {...common} width={22} height={22}>
-    <path d="M12 3l9 5-9 5-9-5z" />
-    <path d="M3 13l9 5 9-5" />
-  </svg>
-);
-
 /* Drawing tools */
 export const PlacePointIcon = () => (
   <svg {...common}>

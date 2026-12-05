@@ -1,12 +1,11 @@
 import { create } from 'zustand';
 import { readStorage, writeStorage } from '../store/persistence';
 
-export type PanelTab = 'input' | 'templates' | 'objects';
+export type PanelTab = 'input' | 'templates';
 
 export const PANEL_TABS: { value: PanelTab; label: string }[] = [
   { value: 'input', label: '輸入' },
   { value: 'templates', label: '模板' },
-  { value: 'objects', label: '物件' },
 ];
 
 const TAB_KEY = 'panel.tab';
@@ -45,8 +44,8 @@ export const usePanelStore = create<PanelState>()((set, get) => {
     },
     revealSelection: (id, { drawTool, placeMode }) => {
       if (!id || drawTool || placeMode) return;
-      keepTab('objects');
-      set({ tab: 'objects' });
+      keepTab('input');
+      set({ tab: 'input' });
     },
     toggleOpen: () => {
       const open = !get().open;

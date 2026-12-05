@@ -548,7 +548,7 @@ export function ObjectList() {
     return (
       <div className="panel-empty">
         <p>尚未加入任何物件。</p>
-        <p className="panel-empty-sub">到「輸入」分頁輸入 A(1, 2, 3) 後按「新增」，就會畫出點 A。</p>
+        <p className="panel-empty-sub">在上方輸入 A(1, 2, 3) 後按「新增」，就會畫出點 A。</p>
       </div>
     );
   }
