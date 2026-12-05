@@ -444,15 +444,19 @@ body {
   position: sticky;
   top: -18px; /* the panel's top padding: nothing may show through above */
   z-index: 2;
-  margin-top: -18px;
   padding-top: 18px;
   padding-bottom: 2px;
   background: var(--surface);
 }
 
-/* Revealed rows stop below the pinned input. */
+/* Cancel that padding only when no notice sits above, otherwise the block would paint over it. */
+.panel-tab:first-child > .quick-sticky {
+  margin-top: -18px;
+}
+
+/* Revealed rows stop below the pinned input, including its taller 「查看 ›」 message. */
 .panel-tab .obj-row {
-  scroll-margin-top: 150px;
+  scroll-margin-top: 175px;
 }
 
 .quick-form {
@@ -2046,8 +2050,11 @@ summary:focus-visible,
   /* The sheet handle already names the tab, and the sheet is short: pin only the input and its message. */
   .quick-sticky {
     top: -12px;
-    margin-top: -12px;
     padding-top: 12px;
+  }
+
+  .panel-tab:first-child > .quick-sticky {
+    margin-top: -12px;
   }
 
   .quick-sticky .panel-title {
@@ -2055,12 +2062,12 @@ summary:focus-visible,
   }
 
   /* Editing a field in the list: the pinned input must not cover it (keypad open leaves little room). */
-  .panel-tab:has(.obj-section :focus) .quick-sticky {
+  .panel-tab:has(.obj-section :is(input, select):focus) .quick-sticky {
     position: static;
   }
 
   .panel-tab .obj-row {
-    scroll-margin-top: 100px;
+    scroll-margin-top: 125px;
   }
 
   .panel.is-collapsed {
@@ -2106,6 +2113,15 @@ summary:focus-visible,
    * On-screen keypad open: the sheet gives up height so the drawing is not squeezed to its minimum.
    * The input row stays visible (the body scrolls); a height the user dragged to is left alone.
    */
+  /* The shrunken sheet is shorter than the pinned block: pinning would hide the whole list. */
+  .app:has(.kbd-panel) .panel:not(.has-custom-height) .quick-sticky {
+    position: static;
+  }
+
+  .app:has(.kbd-panel) .panel:not(.has-custom-height) .obj-row {
+    scroll-margin-top: 0;
+  }
+
   .app:has(.kbd-panel) .panel:not(.has-custom-height) {
     max-height: max(112px, 16dvh);
   }
