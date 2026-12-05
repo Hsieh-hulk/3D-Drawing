@@ -697,36 +697,6 @@ body {
   line-height: 1.6;
 }
 
-.chip-hint {
-  margin: 4px 0 6px;
-  font-size: 12px;
-  color: var(--text-muted);
-}
-
-.chip-row {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 6px;
-}
-
-.chip {
-  min-width: var(--tap);
-  min-height: 36px;
-  padding: 0 10px;
-  border: 1px solid transparent;
-  border-radius: 999px;
-  background: var(--surface-2);
-  color: var(--text);
-  font: inherit;
-  font-size: 13px;
-  cursor: pointer;
-  font-family: var(--mono);
-}
-
-.chip:hover {
-  background: var(--accent-soft);
-}
-
 /* ---------- Connect two points ---------- */
 .connect {
   margin-bottom: 12px;
@@ -758,18 +728,6 @@ body {
   grid-template-columns: 1.4fr 1fr 1fr;
   gap: 6px;
   margin-top: 8px;
-}
-
-/* Same look as the vector / segment / line buttons above it, so it reads as a button, not a hint. */
-.connect-plane {
-  width: 100%;
-  margin-top: 6px;
-}
-
-.connect-plane[aria-pressed='true'] {
-  border-color: var(--accent);
-  color: var(--accent);
-  background: var(--accent-soft);
 }
 
 /* Colour dot of rows that have colour settings: tapping it opens them. */
@@ -946,8 +904,7 @@ body {
   color: var(--danger);
 }
 
-.icon-btn:focus-visible,
-.chip:focus-visible {
+.icon-btn:focus-visible {
   outline: 2px solid var(--accent);
 }
 
@@ -1823,7 +1780,6 @@ body {
 
 /* Every interactive control meets the 44px minimum tap target on all devices. */
 .btn-small,
-.chip,
 .examples summary {
   min-height: var(--tap);
 }
@@ -2216,7 +2172,6 @@ summary:focus-visible,
   .panel-toggle,
   .kbd-toggle,
   .kbd-key,
-  .chip,
   .place-btn {
     border: 1px solid ButtonBorder;
   }
@@ -2226,7 +2181,6 @@ summary:focus-visible,
   .vt-btn[aria-expanded='true'],
   .place-btn.is-on,
   .kbd-toggle[aria-expanded='true'],
-  .connect-plane[aria-pressed='true'],
   .rail-btn[aria-pressed='true'] {
     forced-color-adjust: none;
     background: Highlight;

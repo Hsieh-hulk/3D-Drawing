@@ -13,7 +13,6 @@ import { overlayHighlight } from '../model/measureOverlay';
 import { viewportRegistry } from '../render3d/viewportRegistry';
 import { useFadingFeedback } from './useFadingFeedback';
 
-const EXAMPLES = ['A(1, 2, 3)', 'B(0, √3, 1/2)', 'u = (1, -1, 2)', 'AB', '線段 BC', '直線 AC', '平面 ABC', 'y = x^2', 'x = sin(y)'];
 const MODE_KEY = 'quickInput.keypadMode';
 
 /** The on-screen keyboard starts collapsed (Desmos-style); only an explicit 'keypad' choice reopens it. */
@@ -256,14 +255,6 @@ export function QuickInput() {
         {feedback?.text ?? ''}
         {feedback?.existingId && <DuplicateNotice id={feedback.existingId} />}
       </p>
-
-      <div className="chip-row" role="group" aria-label="範例（填入輸入框）">
-        {EXAMPLES.map((ex) => (
-          <button key={ex} type="button" className="chip" onClick={() => changeText(ex)}>
-            {ex}
-          </button>
-        ))}
-      </div>
 
       <details className="examples">
         <summary>輸入格式說明</summary>
