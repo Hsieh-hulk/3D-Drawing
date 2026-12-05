@@ -1140,15 +1140,37 @@ body {
 .viewport-tools {
   position: absolute;
   top: 16px;
-  left: 50%;
+  left: 16px;
   z-index: 2;
   display: flex;
-  flex-wrap: wrap;
-  justify-content: center;
+  flex-direction: column;
   gap: 4px;
   width: max-content;
-  max-width: calc(100% - 24px);
-  transform: translateX(-50%);
+  padding: 5px;
+  border-radius: var(--radius-lg);
+  background: var(--surface);
+  box-shadow: var(--shadow-float);
+}
+
+/* Tool buttons are equal squares: icon above, name below. */
+.viewport-tools > .place-btn {
+  flex-direction: column;
+  width: 56px;
+  height: 56px;
+  padding: 0;
+  gap: 4px;
+  font-size: 12px;
+  line-height: 1;
+}
+
+/* Finish / cancel of a face draft keep their text, beside the face button. */
+.face-actions {
+  position: absolute;
+  top: 125px;
+  left: calc(100% + 8px);
+  display: flex;
+  gap: 4px;
+  width: max-content;
   padding: 5px;
   border-radius: var(--radius-lg);
   background: var(--surface);
@@ -1178,8 +1200,11 @@ body {
   background: rgba(11, 28, 48, 0.88);
   color: #fff;
   pointer-events: none;
-  white-space: nowrap;
-  top: 84px;
+  white-space: normal;
+  top: 16px;
+  width: max-content;
+  max-width: calc(100% - 180px);
+  text-align: center;
 }
 
 .viewport-toast {
@@ -2055,6 +2080,7 @@ summary:focus-visible,
 
   .viewport-tools {
     top: 8px;
+    left: 8px;
     gap: 2px;
   }
 
@@ -2291,9 +2317,9 @@ summary:focus-visible,
 /* ---------- Measurement card (selected row) ---------- */
 .measure-tool {
   position: absolute;
-  left: 16px;
+  left: 90px;
   z-index: 3;
-  width: min(340px, calc(100% - 32px));
+  width: min(340px, calc(100% - 106px));
   max-height: max(120px, calc(100% - 220px));
   overflow-y: auto;
   padding: 10px 12px;
@@ -2302,7 +2328,31 @@ summary:focus-visible,
   border: 1px solid var(--border);
   box-shadow: var(--shadow);
   font-size: 14px;
-  top: 84px;
+  top: 16px;
+}
+
+/* A short drawing area cannot fit the tool column above the panel tab: lay the tools out in a row. */
+@container stage (max-height: 600px) {
+  .viewport-tools {
+    flex-direction: row;
+  }
+
+  .face-actions {
+    position: static;
+    padding: 0;
+    box-shadow: none;
+  }
+
+  .viewport-toast {
+    top: 92px;
+    max-width: calc(100% - 32px);
+  }
+
+  .measure-tool {
+    top: 92px;
+    left: 16px;
+    width: min(340px, calc(100% - 32px));
+  }
 }
 
 .measure-tool-head {
