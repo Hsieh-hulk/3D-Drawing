@@ -22,7 +22,7 @@
   --glass: rgba(255, 255, 255, 0.92);
   --key-tray: #e5eeff;
   --tap: 44px;
-  --panel-w: 340px;
+  --panel-w: 320px; /* fixed: the panel only opens and closes */
   --rail-w: 80px;
   --mono: ui-monospace, 'JetBrains Mono', 'Cascadia Mono', Consolas, Menlo, monospace;
   --danger: #ba1a1a;
@@ -1896,47 +1896,6 @@ summary:focus-visible,
   display: contents;
 }
 
-@media (max-width: 1279px) {
-  :root {
-    --panel-w: 320px;
-  }
-}
-
-/* Drag handle on the hairline between the panel and the drawing: negative margins, so the layout does not shift. */
-.panel-resizer {
-  order: -1;
-  flex: 0 0 12px;
-  width: 12px;
-  margin: 0 -6px;
-  cursor: col-resize;
-  position: relative;
-  touch-action: none;
-  z-index: 4;
-}
-
-.panel-resizer::before {
-  content: '';
-  position: absolute;
-  top: 50%;
-  left: 50%;
-  width: 4px;
-  height: 48px;
-  transform: translate(-50%, -50%);
-  border-radius: 2px;
-  background: var(--text-muted);
-  opacity: 0.35;
-  transition: opacity 0.15s ease;
-}
-
-.panel-resizer:hover::before,
-.panel-resizer:focus-visible::before {
-  opacity: 0.9;
-}
-
-.workspace.is-panel-closed .panel-resizer {
-  display: none;
-}
-
 /* Very narrow toolbars drop the visible title (it stays available to screen readers). */
 @media (max-width: 479px) {
   .toolbar-title {
@@ -2000,10 +1959,6 @@ summary:focus-visible,
 
   .kbd-dock {
     order: 1;
-  }
-
-  .panel-resizer {
-    display: none;
   }
 
   .panel {
