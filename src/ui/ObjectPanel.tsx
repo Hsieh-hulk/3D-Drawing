@@ -166,7 +166,6 @@ export function ObjectPanel() {
         )}
         {/* Tabs stay mounted: QuickInput owns the on-screen keyboard, which types into fields on every tab. */}
         <section className="panel-tab" aria-label="輸入" hidden={tab !== 'input'}>
-          <h2 className="panel-title">向量與坐標輸入</h2>
           <QuickInput />
           <ConnectForm />
           <div className="panel-heading">

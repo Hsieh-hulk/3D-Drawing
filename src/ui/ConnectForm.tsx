@@ -24,7 +24,8 @@ export function ConnectForm() {
   };
 
   return (
-    <section className="connect" aria-label="連接兩點">
+    <details className="connect">
+      <summary>連接兩點</summary>
       <div className="connect-row">
         <label className="connect-label">
           從
@@ -81,6 +82,6 @@ export function ConnectForm() {
           {failure.existingId && <DuplicateNotice id={failure.existingId} />}
         </p>
       )}
-    </section>
+    </details>
   );
 }

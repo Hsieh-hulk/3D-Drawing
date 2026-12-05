@@ -166,73 +166,82 @@ export function QuickInput() {
   };
 
   return (
-    <section className="quick" aria-label="快速輸入">
-      <form
-        className="quick-form"
-        onSubmit={(e) => {
-          e.preventDefault();
-          submit();
-        }}
-      >
-        <input
-          ref={inputRef}
-          className="field quick-field"
-          value={text}
-          onChange={(e) => changeText(e.target.value)}
-          // Short enough for the 320px panel (more formats are under 「輸入格式說明」).
-          placeholder="例：A(1,2,3)"
-          aria-label="輸入點、向量或線段"
-          aria-invalid={feedback?.ok === false}
-          aria-describedby="quick-feedback"
-          autoCapitalize="off"
-          autoCorrect="off"
-          autoComplete="off"
-          spellCheck={false}
-          enterKeyHint="done"
-          inputMode={keypad ? 'none' : 'text'}
-          onPaste={(e) => {
-            // A single-line field would glue pasted lines together ("A(1,2,3)B(4,5,6)"): run them one by one.
-            const lines = e.clipboardData.getData('text').split(/\r?\n/).map((l) => l.trim()).filter(Boolean);
-            if (lines.length < 2) return;
+    <>
+      {/* Pinned while the object list below scrolls; must stay a direct child of .panel-tab to stick. */}
+      <div className="quick-sticky" role="group" aria-label="快速輸入">
+        <h2 className="panel-title">向量與坐標輸入</h2>
+        <form
+          className="quick-form"
+          onSubmit={(e) => {
             e.preventDefault();
-            let done = 0;
-            let skipped = 0;
-            for (const [i, line] of lines.entries()) {
-              const r = runCommand(line);
-              // A line that is already in the drawing does not stop the rest of the paste.
-              if (!r.ok && r.existingId) {
-                skipped++;
-                continue;
-              }
-              if (!r.ok) {
-                setText(line);
-                setFeedback({ ok: false, text: `已加入 ${done} 筆；第 ${i + 1} 行「${line}」：${r.error}` });
-                return;
-              }
-              done++;
-            }
-            setText('');
-            setFeedback({ ok: true, text: `已逐行加入 ${done} 筆${skipped ? `，略過 ${skipped} 筆重複` : ''}` });
+            submit();
           }}
-        />
-        {/* Inline next to the field (not floating), so it never covers the object list. */}
-        <button
-          type="button"
-          className="kbd-toggle"
-          onPointerDown={(e) => e.preventDefault()}
-          onClick={toggleMode}
-          aria-expanded={keypad}
-          aria-controls="kbd-panel"
-          aria-label={keypad ? '收起螢幕鍵盤（改用系統鍵盤）' : '展開螢幕鍵盤'}
-          title={keypad ? '收起螢幕鍵盤' : '展開螢幕鍵盤'}
         >
-          <KeyboardIcon />
-          <TriangleIcon up={!keypad} />
-        </button>
-        <button type="submit" className="btn btn-primary">
-          新增
-        </button>
-      </form>
+          <input
+            ref={inputRef}
+            className="field quick-field"
+            value={text}
+            onChange={(e) => changeText(e.target.value)}
+            // Short enough for the 320px panel (more formats are under 「輸入格式說明」).
+            placeholder="例：A(1,2,3)"
+            aria-label="輸入點、向量或線段"
+            aria-invalid={feedback?.ok === false}
+            aria-describedby="quick-feedback"
+            autoCapitalize="off"
+            autoCorrect="off"
+            autoComplete="off"
+            spellCheck={false}
+            enterKeyHint="done"
+            inputMode={keypad ? 'none' : 'text'}
+            onPaste={(e) => {
+              // A single-line field would glue pasted lines together ("A(1,2,3)B(4,5,6)"): run them one by one.
+              const lines = e.clipboardData.getData('text').split(/\r?\n/).map((l) => l.trim()).filter(Boolean);
+              if (lines.length < 2) return;
+              e.preventDefault();
+              let done = 0;
+              let skipped = 0;
+              for (const [i, line] of lines.entries()) {
+                const r = runCommand(line);
+                // A line that is already in the drawing does not stop the rest of the paste.
+                if (!r.ok && r.existingId) {
+                  skipped++;
+                  continue;
+                }
+                if (!r.ok) {
+                  setText(line);
+                  setFeedback({ ok: false, text: `已加入 ${done} 筆；第 ${i + 1} 行「${line}」：${r.error}` });
+                  return;
+                }
+                done++;
+              }
+              setText('');
+              setFeedback({ ok: true, text: `已逐行加入 ${done} 筆${skipped ? `，略過 ${skipped} 筆重複` : ''}` });
+            }}
+          />
+          {/* Inline next to the field (not floating), so it never covers the object list. */}
+          <button
+            type="button"
+            className="kbd-toggle"
+            onPointerDown={(e) => e.preventDefault()}
+            onClick={toggleMode}
+            aria-expanded={keypad}
+            aria-controls="kbd-panel"
+            aria-label={keypad ? '收起螢幕鍵盤（改用系統鍵盤）' : '展開螢幕鍵盤'}
+            title={keypad ? '收起螢幕鍵盤' : '展開螢幕鍵盤'}
+          >
+            <KeyboardIcon />
+            <TriangleIcon up={!keypad} />
+          </button>
+          <button type="submit" className="btn btn-primary">
+            新增
+          </button>
+        </form>
+
+        <p id="quick-feedback" className={`feedback ${feedback ? (feedback.ok ? 'is-ok' : 'is-error') : ''}${fading ? ' is-fading' : ''}`} aria-live="polite">
+          {feedback?.text ?? ''}
+          {feedback?.existingId && <DuplicateNotice id={feedback.existingId} />}
+        </p>
+      </div>
 
       {dock &&
         createPortal(
@@ -250,11 +259,6 @@ export function QuickInput() {
           </>,
           dock,
         )}
-
-      <p id="quick-feedback" className={`feedback ${feedback ? (feedback.ok ? 'is-ok' : 'is-error') : ''}${fading ? ' is-fading' : ''}`} aria-live="polite">
-        {feedback?.text ?? ''}
-        {feedback?.existingId && <DuplicateNotice id={feedback.existingId} />}
-      </p>
 
       <details className="examples">
         <summary>輸入格式說明</summary>
@@ -288,6 +292,6 @@ export function QuickInput() {
           </li>
         </ul>
       </details>
-    </section>
+    </>
   );
 }
