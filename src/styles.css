@@ -2401,6 +2401,9 @@ summary:focus-visible,
 @container stage (max-height: 600px) {
   .viewport-tools {
     flex-direction: row;
+    /* Narrow phones: 完成／取消 move to a second line instead of running off the drawing. */
+    flex-wrap: wrap;
+    max-width: calc(100% - 16px);
   }
 
   .face-actions {
@@ -2418,6 +2421,13 @@ summary:focus-visible,
     top: 92px;
     left: 16px;
     width: min(340px, calc(100% - 32px));
+  }
+}
+
+/* Where 完成／取消 wrap to a second line, the face tool's message sits below them. */
+@container stage (max-height: 600px) and (max-width: 399px) {
+  .stage:has(.face-actions) .viewport-toast {
+    top: 132px;
   }
 }
 
