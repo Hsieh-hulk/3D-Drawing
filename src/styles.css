@@ -1647,6 +1647,10 @@ body {
 
 /* ---------- Export ---------- */
 .toolbar-export {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
   flex-shrink: 0;
   margin-left: auto;
   padding: 0 20px;
