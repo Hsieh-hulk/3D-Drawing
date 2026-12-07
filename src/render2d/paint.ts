@@ -2,11 +2,11 @@ import type { ArrowPrim, Drawing, LabelPrim, LinePrim, PointPrim, PolygonPrim, P
 
 /**
  * Backend-neutral painting. The layering, sizes and label layout live here once; the canvas (screen + PNG),
- * SVG and PDF backends only implement these few primitives, so every output looks the same.
+ * PDF backends only implement these few primitives, so every output looks the same.
  */
 
 export interface FontSpec {
-  /** CSS font-family list (canvas / SVG). */
+  /** CSS font-family list (canvas). */
   family: string;
   /** Generic class, used by the PDF backend to pick a standard font. */
   generic: 'serif' | 'sans';

@@ -119,7 +119,7 @@ function parseSaved(text: string): Saved | null {
 
 function sanitizeExportOptions(o: Record<string, unknown>): Partial<ExportOptions> {
   const out: Partial<ExportOptions> = {};
-  if (o.format === 'png' || o.format === 'pdf' || o.format === 'svg') out.format = o.format;
+  if (o.format === 'png' || o.format === 'pdf') out.format = o.format;
   if (o.pngScale === 1 || o.pngScale === 2 || o.pngScale === 4) out.pngScale = o.pngScale;
   for (const k of ['transparent', 'showAxes', 'showGrid', 'showTickLabels', 'showHiddenLines', 'fitAxes'] as const) {
     if (typeof o[k] === 'boolean') out[k] = o[k];

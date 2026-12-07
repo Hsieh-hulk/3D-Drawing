@@ -15,9 +15,7 @@ import { CloseIcon } from './icons';
 
 const FORMATS: { value: ExportFormat; label: string; hint: string }[] = [
   { value: 'png', label: 'PNG', hint: '圖片，最通用' },
-  { value: 'pdf', label: 'PDF', hint: '向量，放大不糊' },
-  { value: 'svg', label: 'SVG', hint: '向量，可再編輯' },
-];
+  { value: 'pdf', label: 'PDF', hint: '向量，放大不糊' },];
 const LINE_SCALES = [
   { value: 0.6, label: '細' },
   { value: 1, label: '標準' },
@@ -142,9 +140,7 @@ export function ExportDialog({ open, onClose }: { open: boolean; onClose: () => 
   const sizeText = frame
     ? png
       ? `${png.width} × ${png.height} px${png.limited ? `（已達 ${MAX_PNG_SIDE} px 上限）` : ''}`
-      : opts.format === 'svg'
-        ? `${Math.round(frame.width)} × ${Math.round(frame.height)} px（向量）`
-        : `${Math.round(frame.width * 0.75)} × ${Math.round(frame.height * 0.75)} pt（向量）`
+      : `${Math.round(frame.width * 0.75)} × ${Math.round(frame.height * 0.75)} pt（向量）`
     : '';
 
   return (

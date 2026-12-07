@@ -2,8 +2,6 @@ import { CanvasPainter } from '../render2d/canvasRenderer';
 import { paintDrawing, type FontSpec, cssFont } from '../render2d/paint';
 import { effectivePngScale, pngSize, type ExportFormat, type ExportFrame, type ExportOptions } from './frame';
 import { frameToPdf } from './pdf';
-import { frameToSvg } from './svg';
-
 /** The canvas' 2D context; throws a readable error when the browser cannot create one. */
 function context2d(canvas: HTMLCanvasElement): CanvasRenderingContext2D {
   const ctx = canvas.getContext('2d');
@@ -12,7 +10,7 @@ function context2d(canvas: HTMLCanvasElement): CanvasRenderingContext2D {
 }
 
 let measureCtx: CanvasRenderingContext2D | null = null;
-/** Text measurement shared by every backend, so label layout is identical in PNG, SVG and PDF. */
+/** Text measurement shared by every backend, so label layout is identical in PNG and PDF. */
 export function measureText(str: string, font: FontSpec): number {
   measureCtx ??= document.createElement('canvas').getContext('2d');
   // No 2D canvas: estimate, so building the export frame (during render) cannot crash the dialog.
@@ -47,8 +45,6 @@ export async function exportBlob(frame: ExportFrame, opts: ExportOptions): Promi
         canvas.toBlob((b) => (b ? resolve(b) : reject(new Error('PNG 產生失敗'))), 'image/png'),
       );
     }
-    case 'svg':
-      return new Blob([frameToSvg(frame, measureText, background)], { type: 'image/svg+xml' });
     case 'pdf':
       // PDF pages are opaque white by convention; "transparent" only skips the explicit fill.
       return new Blob([frameToPdf(frame, measureText, background)], { type: 'application/pdf' });
@@ -56,9 +52,7 @@ export async function exportBlob(frame: ExportFrame, opts: ExportOptions): Promi
 }
 
 export const MIME: Record<ExportFormat, string> = {
-  png: 'image/png',
-  svg: 'image/svg+xml',
-  pdf: 'application/pdf',
+  png: 'image/png',  pdf: 'application/pdf',
 };
 
 export function downloadBlob(blob: Blob, filename: string): void {
