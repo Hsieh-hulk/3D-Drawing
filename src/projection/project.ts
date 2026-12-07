@@ -26,6 +26,7 @@ import {
   axisStep,
   clean,
   formatTick,
+  niceStep,
   lineRangeInRect,
   shrinkRect,
   thinFactor,
@@ -45,6 +46,9 @@ export interface AxisWindow {
   pxPerUnit: number;
 }
 
+/** [min, max] of the x, y and z axis. */
+export type AxisBounds = [[number, number], [number, number], [number, number]];
+
 export interface ProjectOptions {
   view: ViewSettings;
   selectedId: string | null;
@@ -54,6 +58,8 @@ export interface ProjectOptions {
    * 'none': no axes or grid (the caller adds projectAutoAxes() itself, e.g. to cache them separately).
    */
   axes?: AxisWindow | 'none';
+  /** Per-axis extent of the fixed axes and grid (default ±axisRange). Equations always use axisRange. */
+  axisBounds?: AxisBounds;
   /** Half-size of the cube that clips infinite lines (default axisRange × 1.6). */
   lineExtent?: number;
   /** Pre-built occluders for this scene and camera (see sceneOccluders), to avoid rebuilding them. */
@@ -145,12 +151,19 @@ export function projectToDrawing(scene: Scene, cam: ViewCamera, opts: ProjectOpt
 
   // ---- grid (never occluded, drawn underneath everything) ----
   const R = view.axisRange;
+  // Fixed axes label every unit up to ±20; longer ones step by 2, 5, 10, … so labels stay readable.
+  const bounds: AxisBounds = opts.axisBounds ?? [[-R, R], [-R, R], [-R, R]];
+  const tickStep = Math.max(1, niceStep(1, Math.max(...bounds.flat().map(Math.abs)) / 20));
+  const ticksIn = ([lo, hi]: [number, number]) => {
+    const out: number[] = [];
+    for (let i = Math.ceil(lo / tickStep) * tickStep; i <= hi; i += tickStep) out.push(i || 0);
+    return out;
+  };
   if (opts.axes && opts.axes !== 'none') prims.push(...projectAutoAxes(cam, view, occluders, opts.axes));
   if (fixedAxes && view.showGrid) {
-    for (let i = -R; i <= R; i++) {
-      addSegment3([i, -R, 0], [i, R, 0], GRID_COLOR, 'grid', { occlusion: false });
-      addSegment3([-R, i, 0], [R, i, 0], GRID_COLOR, 'grid', { occlusion: false });
-    }
+    const [bx, by] = bounds;
+    for (const x of ticksIn(bx)) addSegment3([x, by[0], 0], [x, by[1], 0], GRID_COLOR, 'grid', { occlusion: false });
+    for (const y of ticksIn(by)) addSegment3([bx[0], y, 0], [bx[1], y, 0], GRID_COLOR, 'grid', { occlusion: false });
   }
 
   // ---- translucent plane fills ----
@@ -223,10 +236,11 @@ export function projectToDrawing(scene: Scene, cam: ViewCamera, opts: ProjectOpt
       ['y', [0, 1, 0]],
       ['z', [0, 0, 1]],
     ];
-    for (const [name, dir] of axes) {
+    for (const [k, [name, dir]] of axes.entries()) {
       const color = AXIS_COLORS[name];
-      const tip = scale(dir, R + AXIS_OVERHANG);
-      addSegment3(scale(dir, -R), tip, color, 'axis', { trimEndPx: 8 });
+      const [lo, hi] = bounds[k];
+      const tip = scale(dir, hi + AXIS_OVERHANG);
+      addSegment3(scale(dir, lo), tip, color, 'axis', { trimEndPx: 8 });
       const d2 = norm2(P(dir));
       if (len2(P(dir)) > 0.05) {
         prims.push({ type: 'arrow', tip: P(tip), dir: d2, color, role: 'axis', hidden: isOccluded(tip, occluders) });
@@ -244,7 +258,7 @@ export function projectToDrawing(scene: Scene, cam: ViewCamera, opts: ProjectOpt
       let across: Pt2 = [-d2[1], d2[0]];
       if (across[1] > 1e-6 || (Math.abs(across[1]) <= 1e-6 && across[0] > 0)) across = [-across[0], -across[1]];
       if (len2(P(dir)) > 0.05) {
-        for (let i = -R; i <= R; i++) {
+        for (const i of ticksIn(bounds[k])) {
           if (i === 0) continue;
           const p = P(scale(dir, i));
           prims.push({ type: 'tick', p, across, color });
