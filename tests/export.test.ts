@@ -8,9 +8,7 @@ import {
   pngSize,
   type ExportOptions,
 } from '../src/export/frame';
-import { frameToPdf, parseColor } from '../src/export/pdf';
-import { frameToSvg } from '../src/export/svg';
-import { runCommand } from '../src/model/commands';
+import { frameToPdf, parseColor } from '../src/export/pdf';import { runCommand } from '../src/model/commands';
 import { EMPTY_SCENE, solids, type Scene } from '../src/model/scene';
 import { createSolid } from '../src/model/solids';
 import type { ViewSettings } from '../src/model/types';
@@ -63,16 +61,14 @@ describe('export with equations', () => {
     return { objects: s.objects.map((o) => (o.kind === 'equation' && n++ < 2 ? { ...o, extend3d: true } : o)) };
   }
 
-  it('draws extended surfaces and curves into SVG and PDF without invalid numbers', () => {
+  it('draws extended surfaces and curves into PDF without invalid numbers', () => {
     const frame = buildExportFrame(equationScene(), cam, view, opts(), 60, measure);
     const polys = frame.drawing.prims.filter((p) => p.type === 'polygon');
     expect(polys.length).toBeGreaterThan(1);
-    const svg = frameToSvg(frame, measure, '#ffffff');
-    expect(svg).not.toMatch(/NaN|Infinity/);
-    expect(svg).toContain('fill-rule="nonzero"'); // the curved surface is one merged path
     const pdf = frameToPdf(frame, measure, '#ffffff');
     expect(pdf).not.toMatch(/NaN|Infinity/);
     expect(pdf.startsWith('%PDF')).toBe(true);
+    expect(pdf).toMatch(/ h [-\d.]+ [-\d.]+ m .* f Q/); // the curved surface is one merged path
   });
 
   it('does not shrink the fitted axis range below the full box when an equation is visible', () => {
@@ -175,25 +171,6 @@ describe('export frame', () => {
 
   it('names files with a timestamp and the right extension', () => {
     expect(exportFileName('pdf', new Date(2026, 10, 7, 9, 5, 7))).toBe('空間向量繪圖_20261107-090507.pdf');
-  });
-});
-
-describe('SVG export', () => {
-  it('draws one dashed line per hidden run and escapes text', () => {
-    const frame = buildExportFrame(sampleScene(), cam, view, opts({ showGrid: false }), 60, measure);
-    const svg = frameToSvg(frame, measure, null);
-    const hidden = frame.drawing.prims.filter((p): p is LinePrim => p.type === 'line' && p.hidden && p.role !== 'guide');
-    expect(hidden.length).toBeGreaterThanOrEqual(3);
-    expect(svg.match(/stroke-dasharray="6 4"/g)?.length).toBe(hidden.length);
-    expect(svg.startsWith('<svg xmlns="http://www.w3.org/2000/svg"')).toBe(true);
-    expect(svg).not.toMatch(/<text[^>]*>[^<]*<[^/]/); // no raw "<" inside text content
-    expect(svg).toContain('(1, √3, π/2)');
-  });
-
-  it('adds a white background only when not transparent', () => {
-    const frame = buildExportFrame(sampleScene(), cam, view, opts(), 60, measure);
-    expect(frameToSvg(frame, measure, null)).not.toContain('<rect');
-    expect(frameToSvg(frame, measure, '#ffffff')).toContain('<rect width="100%" height="100%" fill="#ffffff"/>');
   });
 });
 

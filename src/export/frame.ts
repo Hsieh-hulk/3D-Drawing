@@ -4,7 +4,7 @@ import { projectToDrawing } from '../projection/project';
 import type { Drawing, ViewCamera } from '../projection/types';
 import { paintedBounds, type Painter, type PxTransform, type RenderStyle } from '../render2d/paint';
 
-export type ExportFormat = 'png' | 'pdf' | 'svg';
+export type ExportFormat = 'png' | 'pdf';
 
 export interface ExportOptions {
   format: ExportFormat;
