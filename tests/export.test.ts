@@ -4,7 +4,7 @@ import {
   DEFAULT_EXPORT_OPTIONS,
   effectivePngScale,
   exportFileName,
-  fittedAxisRange,
+  fittedAxisBounds,
   pngSize,
   type ExportOptions,
 } from '../src/export/frame';
@@ -73,9 +73,9 @@ describe('export with equations', () => {
 
   it('does not shrink the fitted axis range below the full box when an equation is visible', () => {
     const s = equationScene();
-    expect(fittedAxisRange(s, 5)).toBe(5);
+    expect(fittedAxisBounds(s, 5)).toEqual([[-5, 5], [-5, 5], [-5, 5]]);
     const hidden = { objects: s.objects.map((o) => ({ ...o, visible: false })) };
-    expect(fittedAxisRange(hidden, 5)).toBe(2);
+    expect(fittedAxisBounds(hidden, 5)).toEqual([[-1, 2], [-1, 2], [-1, 2]]);
   });
 
   it('fits the axes around visible segments, planes and solids whose points are hidden', () => {
@@ -88,16 +88,16 @@ describe('export with equations', () => {
         if (!r.ok) throw new Error(r.error);
         return r.scene;
       }, EMPTY_SCENE);
-    expect(fittedAxisRange(hidePoints(built('A(4,0,0)', 'B(0,0,0)', '線段 AB')), 6)).toBe(5);
-    expect(fittedAxisRange(hidePoints(built('A(0,0,0)', 'B(4,0,0)', 'C(0,4,0)', '平面 ABC')), 6)).toBe(5);
+    expect(fittedAxisBounds(hidePoints(built('A(4,0,0)', 'B(0,0,0)', '線段 AB')), 6)).toEqual([[-1, 5], [-1, 2], [-1, 2]]);
+    expect(fittedAxisBounds(hidePoints(built('A(0,0,0)', 'B(4,0,0)', 'C(0,4,0)', '平面 ABC')), 6)).toEqual([[-1, 5], [-1, 5], [-1, 2]]);
     const r = createSolid(EMPTY_SCENE, 'cube', { a: 4 });
     if (!r.ok) throw new Error(r.error);
     const visibleSolidOnly = hidePoints(r.scene);
-    expect(fittedAxisRange(visibleSolidOnly, 6)).toBe(fittedAxisRange(r.scene, 6));
-    expect(fittedAxisRange(visibleSolidOnly, 6)).toBeGreaterThan(2);
+    expect(fittedAxisBounds(visibleSolidOnly, 6)).toEqual(fittedAxisBounds(r.scene, 6));
+    expect(fittedAxisBounds(visibleSolidOnly, 6)).not.toEqual(fittedAxisBounds(EMPTY_SCENE, 6));
     // A hidden solid does not widen the range.
     const allHidden = { objects: r.scene.objects.map((o) => ({ ...o, visible: false })) };
-    expect(fittedAxisRange(allHidden, 6)).toBe(2);
+    expect(fittedAxisBounds(allHidden, 6)).toEqual([[-1, 2], [-1, 2], [-1, 2]]);
   });
 
   it('merges a surface into one fill whose rings share one orientation (no seams, no double blending)', () => {
@@ -161,12 +161,33 @@ describe('export frame', () => {
   });
 
   it('fits the axes to the objects so small figures fill the export', () => {
-    const s = sampleScene(); // cube of side 2 → axes to ±3
-    expect(fittedAxisRange(s, 5)).toBe(3);
-    expect(fittedAxisRange(EMPTY_SCENE, 5)).toBe(2);
+    const s = sampleScene();
+    expect(fittedAxisBounds(EMPTY_SCENE, 5)).toEqual([[-1, 2], [-1, 2], [-1, 2]]);
     const fitted = buildExportFrame(s, cam, view, opts({ fitAxes: true }), 60, measure);
     const full = buildExportFrame(s, cam, view, opts({ fitAxes: false }), 60, measure);
     expect(fitted.width).toBeLessThan(full.width * 0.8);
+  });
+
+  it('lengthens the axes past the on-screen range for far objects, thinning ticks when very long', () => {
+    const farScene = (v: number): Scene => {
+      const r = runCommand(`B(5, ${v}, ${v})`, EMPTY_SCENE);
+      if (!r.ok) throw new Error(r.error);
+      return r.scene;
+    };
+    // Each axis, and each of its two directions, ends one unit past the objects on that side.
+    expect(fittedAxisBounds(farScene(13), 5)).toEqual([[-1, 6], [-1, 14], [-1, 14]]);
+    expect(fittedAxisBounds(farScene(-13), 5)).toEqual([[-1, 6], [-14, 2], [-14, 2]]);
+
+    const ticks = (v: number) =>
+      buildExportFrame(farScene(v), cam, view, opts(), 60, measure)
+        .drawing.prims.filter((p) => p.type === 'label' && p.style === 'tick')
+        .map((p) => Number((p as { text: string }).text));
+    expect(Math.max(...ticks(13))).toBe(14);
+    expect(ticks(13)).toContain(1);
+    expect(Math.min(...ticks(13))).toBe(-1);
+    const long = ticks(1000);
+    expect(long.length).toBeLessThanOrEqual(3 * 2 * 20);
+    expect(long).toContain(1000);
   });
 
   it('names files with a timestamp and the right extension', () => {

@@ -1,6 +1,6 @@
 import { coordsValue, findPoint, vectorEndpoints, type Scene } from '../model/scene';
 import type { ViewSettings } from '../model/types';
-import { projectToDrawing } from '../projection/project';
+import { projectToDrawing, type AxisBounds } from '../projection/project';
 import type { Drawing, ViewCamera } from '../projection/types';
 import { paintedBounds, type Painter, type PxTransform, type RenderStyle } from '../render2d/paint';
 
@@ -16,7 +16,7 @@ export interface ExportOptions {
   showHiddenLines: boolean;
   lineScale: number;
   fontScale: number;
-  /** Shorten the axes (and grid) to just beyond the objects, so small figures are not dwarfed by ±5 axes. */
+  /** End each axis (and the grid) just beyond the objects: shorter for small figures, longer for far ones. */
   fitAxes: boolean;
   /** Coordinates next to point names; omitted = same as on screen. */
   showPointCoords?: boolean;
@@ -35,11 +35,19 @@ export const DEFAULT_EXPORT_OPTIONS: ExportOptions = {
   fitAxes: true,
 };
 
-/** Smallest integer axis range that still contains every object (plus one unit), within [2, max]. */
-export function fittedAxisRange(scene: Scene, max: number): number {
-  let extent = 0;
+/**
+ * Integer [min, max] per axis containing every object plus one unit; an empty side keeps a short stub
+ * (-1 below zero, 2 above).
+ */
+export function fittedAxisBounds(scene: Scene, viewRange: number): AxisBounds {
+  const lo = [0, 0, 0];
+  const hi = [0, 0, 0];
+  let hasEquation = false;
   const grow = (p: readonly number[]) => {
-    for (const v of p) extent = Math.max(extent, Math.abs(v));
+    p.forEach((v, i) => {
+      lo[i] = Math.min(lo[i], v);
+      hi[i] = Math.max(hi[i], v);
+    });
   };
   // Segments, planes and solids are drawn from their points even when those points are hidden.
   const growIds = (ids: readonly string[]) => {
@@ -51,7 +59,7 @@ export function fittedAxisRange(scene: Scene, max: number): number {
   for (const o of scene.objects) {
     if (!o.visible) continue;
     // A curve or surface fills the whole axis box, so shrinking the range would clip or drop it.
-    if (o.kind === 'equation') extent = max;
+    if (o.kind === 'equation') hasEquation = true;
     if (o.kind === 'point') grow(coordsValue(o.coords));
     if (o.kind === 'segment') growIds([o.a, o.b]);
     if (o.kind === 'plane') growIds(o.pointIds);
@@ -64,7 +72,12 @@ export function fittedAxisRange(scene: Scene, max: number): number {
       }
     }
   }
-  return Math.max(2, Math.min(max, Math.ceil(extent - 1e-9) + 1));
+  const bounds = (i: number): [number, number] => {
+    const min = Math.floor(lo[i] + 1e-9) - 1;
+    const max = Math.max(2, Math.ceil(hi[i] - 1e-9) + 1);
+    return hasEquation ? [Math.min(min, -viewRange), Math.max(max, viewRange)] : [min, max];
+  };
+  return [bounds(0), bounds(1), bounds(2)];
 }
 
 /** Everything a backend needs to paint one export, in output pixels (CSS px at 1×). */
@@ -97,9 +110,9 @@ export function buildExportFrame(
     showTickLabels: opts.showTickLabels,
     showHiddenLines: opts.showHiddenLines,
     showPointCoords: opts.showPointCoords ?? view.showPointCoords,
-    axisRange: opts.fitAxes ? fittedAxisRange(scene, view.axisRange) : view.axisRange,
   };
-  const drawing = projectToDrawing(scene, cam, { view: exportView, selectedId: null });
+  const axisBounds = opts.fitAxes ? fittedAxisBounds(scene, view.axisRange) : undefined;
+  const drawing = projectToDrawing(scene, cam, { view: exportView, selectedId: null, axisBounds });
   const style: RenderStyle = { showHiddenLines: opts.showHiddenLines, lineScale: opts.lineScale, fontScale: opts.fontScale };
 
   const provisional: PxTransform = { scale: pxPerUnit, origin: [0, 0], cx: 0, cy: 0 };
