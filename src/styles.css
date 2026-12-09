@@ -1747,7 +1747,6 @@ textarea {
   min-height: 0;
   margin: 0 4px 14px 0;
   overflow-y: auto;
-  scrollbar-gutter: stable;
 }
 
 .feedback-dialog::backdrop {
