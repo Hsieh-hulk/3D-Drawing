@@ -1718,12 +1718,36 @@ body {
   overflow-y: auto;
 }
 
+/* Header stays fixed; the form body scrolls inside so the submit button stays clear of the bottom edge. */
+.feedback-dialog[open] {
+  display: flex;
+  flex-direction: column;
+  overflow: hidden;
+}
+
+.feedback-dialog[open] .ex-header {
+  flex-shrink: 0;
+}
+
+.feedback-dialog[open] .feedback-body {
+  flex: 1 1 auto;
+  min-height: 0;
+  overflow-y: auto;
+}
+
 .feedback-dialog::backdrop {
   background: rgba(11, 28, 48, 0.35);
 }
 
 .feedback-body {
-  padding: 0 20px 20px;
+  padding: 4px 20px max(32px, env(safe-area-inset-bottom));
+}
+
+/* .ex-hint carries a negative top margin for ExportDialog field hints; reset it here so the first
+   line is never pulled behind .ex-header or clipped at the scrollport top edge. */
+.feedback-body .ex-hint {
+  margin: 0 0 10px;
+  line-height: 1.5;
 }
 
 .feedback-body issue-desk {
