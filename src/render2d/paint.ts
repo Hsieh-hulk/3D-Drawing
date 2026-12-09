@@ -53,7 +53,19 @@ export const DEFAULT_STYLE: RenderStyle = { showHiddenLines: true, lineScale: 1,
 export const SELECT_COLOR = '#2f6fd6';
 
 const SERIF = '"Times New Roman", "Cambria Math", "STIX Two Math", serif';
-const SANS = 'system-ui, -apple-system, "PingFang TC", "Noto Sans TC", Helvetica, Arial, sans-serif';
+const UI_FONT_FALLBACK =
+  '"Segoe UI", -apple-system, "PingFang TC", "Microsoft JhengHei UI", "Microsoft JhengHei", "Noto Sans TC", system-ui, sans-serif';
+let cachedUiFont: string | null = null;
+
+/** Single UI sans-serif stack read once from CSS `--font-ui` (falls back in headless/test runs). */
+export function uiFontFamily(): string {
+  if (cachedUiFont) return cachedUiFont;
+  if (typeof document !== 'undefined' && typeof getComputedStyle === 'function') {
+    const v = getComputedStyle(document.documentElement).getPropertyValue('--font-ui').trim();
+    if (v) return (cachedUiFont = v);
+  }
+  return UI_FONT_FALLBACK;
+}
 
 const LINE_WIDTH: Record<LinePrim['role'], number> = {
   grid: 1,
@@ -70,16 +82,16 @@ const LABEL_FONTS: Record<LabelPrim['style'], Omit<FontSpec, 'size'> & { size: n
   vector: { family: SERIF, generic: 'serif', size: 18, italic: true, weight: 600 },
   axis: { family: SERIF, generic: 'serif', size: 20, italic: true, weight: 600 },
   origin: { family: SERIF, generic: 'serif', size: 16, italic: true, weight: 400 },
-  tick: { family: SANS, generic: 'sans', size: 13, italic: false, weight: 400 },
+  tick: { family: UI_FONT_FALLBACK, generic: 'sans', size: 13, italic: false, weight: 400 },
 };
 
 export function labelFont(style: LabelPrim['style'], fontScale: number): FontSpec {
   const f = LABEL_FONTS[style];
-  return { ...f, size: f.size * fontScale };
+  return { ...f, family: f.generic === 'sans' ? uiFontFamily() : f.family, size: f.size * fontScale };
 }
 
 export function subFont(fontScale: number): FontSpec {
-  return { family: SANS, generic: 'sans', size: 13 * fontScale, italic: false, weight: 400 };
+  return { family: uiFontFamily(), generic: 'sans', size: 13 * fontScale, italic: false, weight: 400 };
 }
 
 export function cssFont(f: FontSpec): string {
