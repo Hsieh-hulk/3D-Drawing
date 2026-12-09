@@ -2,7 +2,8 @@ import { useRef, useState } from 'react';
 import type { ViewSettings } from '../model/types';
 import { useAppStore } from '../store/useAppStore';
 import { ExportDialog } from './ExportDialog';
-import { ExportIcon, RedoIcon, UndoIcon } from './icons';
+import { FeedbackDialog } from './FeedbackDialog';
+import { ExportIcon, FeedbackIcon, RedoIcon, UndoIcon } from './icons';
 
 const SNAPS: { value: ViewSettings['snap']; label: string }[] = [
   { value: 1, label: '1' },
@@ -27,6 +28,12 @@ export function Toolbar() {
     setExportOpen(false);
     // Return focus to the button that opened the dialog (keyboard / screen-reader users).
     requestAnimationFrame(() => exportBtnRef.current?.focus());
+  };
+  const [feedbackOpen, setFeedbackOpen] = useState(false);
+  const feedbackBtnRef = useRef<HTMLButtonElement>(null);
+  const closeFeedback = () => {
+    setFeedbackOpen(false);
+    requestAnimationFrame(() => feedbackBtnRef.current?.focus());
   };
 
   return (
@@ -66,6 +73,17 @@ export function Toolbar() {
         匯出
       </button>
       <ExportDialog open={exportOpen} onClose={closeExport} />
+      <button
+        ref={feedbackBtnRef}
+        type="button"
+        className="btn btn-icon toolbar-feedback"
+        onClick={() => setFeedbackOpen(true)}
+        aria-label="意見回饋"
+        title="意見回饋"
+      >
+        <FeedbackIcon />
+      </button>
+      <FeedbackDialog open={feedbackOpen} onClose={closeFeedback} />
     </header>
   );
 }

@@ -124,6 +124,9 @@ export function Viewport() {
   useEffect(() => {
     if (!drawTool) return;
     const onKey = (e: KeyboardEvent) => {
+      // A modal dialog owns the keyboard. Its fields can sit in a shadow root (the feedback form), where
+      // e.target is the host element, so the tag check below would not catch them.
+      if (document.querySelector('dialog[open]')) return;
       const el = e.target as HTMLElement | null;
       if (el && (el.tagName === 'INPUT' || el.tagName === 'TEXTAREA' || el.tagName === 'SELECT')) return;
       const st = useAppStore.getState();
