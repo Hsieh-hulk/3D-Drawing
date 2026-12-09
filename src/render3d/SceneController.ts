@@ -11,7 +11,7 @@ import { AXIS_COLORS, projectAutoAxes, projectPoint, projectToDrawing, sceneOccl
 import type { Bounds, Drawing, Prim, Pt2, ViewCamera } from '../projection/types';
 import type { OccluderSet } from '../projection/visibility';
 import { CanvasPainter } from '../render2d/canvasRenderer';
-import { DEFAULT_STYLE, paintDrawing, pointLabelBoxes, toPx, type PxTransform } from '../render2d/paint';
+import { DEFAULT_STYLE, paintDrawing, pointLabelBoxes, toPx, uiFontFamily, type PxTransform } from '../render2d/paint';
 import { axisDragDelta, choosePlaneAxis, hitTest, screenToDrawing, snapValue, solveOnPlane } from './interaction';
 
 const CAMERA_DISTANCE = 30;
@@ -886,7 +886,7 @@ export class SceneController {
       const base = handles[0]?.base;
       if (p && base) {
         const text = `${p.name}(${p.coords.map((c) => formatNumber(c.value)).join(', ')})`;
-        ctx.font = '600 13px system-ui, sans-serif';
+        ctx.font = `600 13px ${uiFontFamily()}`;
         const w = ctx.measureText(text).width + 16;
         const x = Math.min(Math.max(base[0] - w / 2, 4), this.width - w - 4);
         const y = Math.max(base[1] - 44, 4);
@@ -905,7 +905,7 @@ export class SceneController {
   private paintHoverTip(ctx: CanvasRenderingContext2D): void {
     const tip = this.hoverTip;
     if (!tip || this.drag || this.labelDrag) return;
-    ctx.font = '600 13px system-ui, sans-serif';
+    ctx.font = `600 13px ${uiFontFamily()}`;
     const w = ctx.measureText(tip.text).width + 16;
     const x = Math.min(Math.max(tip.at[0] - w / 2, 4), this.width - w - 4);
     const y = tip.at[1] - 40 < 4 ? tip.at[1] + 16 : tip.at[1] - 40;
@@ -1076,7 +1076,7 @@ export class SceneController {
       }
       pts.forEach((p, i) => {
         ring(p, accent);
-        ctx.font = '600 11px system-ui, sans-serif';
+        ctx.font = `600 11px ${uiFontFamily()}`;
         ctx.fillStyle = accent;
         ctx.textAlign = 'center';
         ctx.textBaseline = 'middle';

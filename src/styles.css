@@ -25,13 +25,15 @@
   --panel-w: 320px; /* fixed: the panel only opens and closes */
   --rail-w: 80px;
   --mono: ui-monospace, 'JetBrains Mono', 'Cascadia Mono', Consolas, Menlo, monospace;
+  /* Single UI font stack; math italic serif (.name-field, .eq-field, .coord-axis, .vec-name, .kbd-key.key-var) and --mono are intentional exceptions. */
+  --font-ui: 'Segoe UI', -apple-system, 'PingFang TC', 'Microsoft JhengHei UI', 'Microsoft JhengHei', 'Noto Sans TC', system-ui, sans-serif;
   --danger: #ba1a1a;
   --danger-soft: #ffecea;
   --ok: #006242;
   --x: #d1453b;
   --y: #2e9d5b;
   --z: #2f6fd6;
-  font-family: system-ui, -apple-system, 'PingFang TC', 'Noto Sans TC', 'Microsoft JhengHei', sans-serif;
+  font-family: var(--font-ui);
   color: var(--text);
   background: var(--bg);
   -webkit-text-size-adjust: 100%;
@@ -54,6 +56,13 @@ body,
 body {
   background: var(--bg);
   touch-action: manipulation; /* no double-tap zoom on iPad */
+}
+
+button,
+input,
+select,
+textarea {
+  font-family: inherit;
 }
 
 /*
@@ -1681,11 +1690,14 @@ body {
   display: flex;
   flex-direction: column;
   overflow: hidden;
+  overflow: clip;
 }
 
 .export-dialog[open] .ex-body {
   flex: 1 1 auto;
   min-height: 0;
+  margin-right: 4px;
+  padding-right: 16px;
   overflow-y: auto;
   padding-bottom: 8px;
 }
@@ -1723,6 +1735,7 @@ body {
   display: flex;
   flex-direction: column;
   overflow: hidden;
+  overflow: clip;
 }
 
 .feedback-dialog[open] .ex-header {
@@ -1732,6 +1745,7 @@ body {
 .feedback-dialog[open] .feedback-body {
   flex: 1 1 auto;
   min-height: 0;
+  margin: 0 4px 14px 0;
   overflow-y: auto;
 }
 
@@ -1740,7 +1754,7 @@ body {
 }
 
 .feedback-body {
-  padding: 4px 20px max(32px, env(safe-area-inset-bottom));
+  padding: 10px 16px max(18px, env(safe-area-inset-bottom)) 20px;
 }
 
 /* .ex-hint carries a negative top margin for ExportDialog field hints; reset it here so the first
@@ -1751,7 +1765,7 @@ body {
 }
 
 .feedback-body issue-desk {
-  --issue-desk-font: inherit;
+  --issue-desk-font: var(--font-ui);
   --issue-desk-color-text: var(--text);
   --issue-desk-color-muted: var(--text-muted);
   --issue-desk-color-accent: var(--accent);
@@ -1760,14 +1774,12 @@ body {
 }
 
 .ex-header {
-  position: sticky;
-  top: 0;
-  z-index: 1;
   display: flex;
   align-items: center;
   justify-content: space-between;
   padding: 8px 8px 8px 20px;
-  background: var(--surface);
+  border-radius: 26px 26px 0 0;
+  background: transparent;
 }
 
 .ex-header h2 {
@@ -2320,6 +2332,7 @@ summary:focus-visible,
   }
 
   .btn[aria-pressed='true'],
+  .segmented--wrap .btn[aria-pressed='true'],
   .vt-btn[aria-pressed='true'],
   .vt-btn[aria-expanded='true'],
   .place-btn.is-on,
@@ -2343,14 +2356,18 @@ summary:focus-visible,
   .kbd-panel,
   .guide,
   .viewport-tools,
+  .face-actions,
   .view-tools-group,
-  .settings-popover {
+  .settings-popover,
+  .ex-preview,
+  .viewport-hint,
+  .viewport-toast {
     border: 1px solid ButtonBorder;
   }
 
   .feedback-dialog,
   .export-dialog {
-    border: 1px solid CanvasText;
+    border: 2px solid CanvasText;
   }
 
   .viewport:focus-visible,
