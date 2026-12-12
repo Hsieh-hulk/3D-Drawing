@@ -1761,6 +1761,7 @@ textarea {
    line is never pulled behind .ex-header or clipped at the scrollport top edge. */
 .feedback-body .ex-hint {
   margin: 0 0 10px;
+  font-size: 14px; /* matches the widget's own notice below; 12px CJK looked squashed at 150% scaling */
   line-height: 1.5;
 }
 
