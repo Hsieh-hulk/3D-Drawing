@@ -22,6 +22,8 @@ export function App() {
     const onKey = (e: KeyboardEvent) => {
       // A modal dialog (export) owns the keyboard: shortcuts must not edit the scene behind it.
       if (document.querySelector('dialog[open]')) return;
+      // The release notice keeps its dialog in a shadow root, which the query above cannot see.
+      if (e.composedPath().some((n) => n instanceof HTMLDialogElement && n.open)) return;
       // Same for a non-modal dialog (the settings popover): Delete on one of its buttons must not remove the
       // selected object behind it.
       if ((e.target as Element | null)?.closest?.('[role="dialog"]')) return;
@@ -85,6 +87,8 @@ export function App() {
           <ObjectPanel />
         </div>
       </div>
+      {/* Invisible until it has something to show. The site is light only, so the theme is fixed. */}
+      <release-notice id="release-notice" src={`${import.meta.env.BASE_URL}updates.json`} theme="light" />
     </div>
   );
 }

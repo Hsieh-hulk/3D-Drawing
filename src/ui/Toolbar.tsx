@@ -3,7 +3,7 @@ import type { ViewSettings } from '../model/types';
 import { useAppStore } from '../store/useAppStore';
 import { ExportDialog } from './ExportDialog';
 import { FeedbackDialog } from './FeedbackDialog';
-import { ExportIcon, FeedbackIcon, RedoIcon, UndoIcon } from './icons';
+import { ExportIcon, FeedbackIcon, HistoryIcon, RedoIcon, UndoIcon } from './icons';
 
 const SNAPS: { value: ViewSettings['snap']; label: string }[] = [
   { value: 1, label: '1' },
@@ -78,6 +78,15 @@ export function Toolbar() {
           匯出
         </button>
         <ExportDialog open={exportOpen} onClose={closeExport} />
+        <button
+          type="button"
+          className="btn btn-icon toolbar-feedback"
+          onClick={() => void (document.getElementById('release-notice') as (HTMLElement & { open?(): Promise<void> }) | null)?.open?.()}
+          aria-label="更新紀錄"
+          title="更新紀錄"
+        >
+          <HistoryIcon />
+        </button>
         <button
           ref={feedbackBtnRef}
           type="button"

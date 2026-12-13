@@ -1,0 +1,18 @@
+{
+  "app": {
+    "id": "3d-drawing",
+    "name": "空間向量繪圖",
+    "url": "https://hsieh-hulk.github.io/3D-Drawing/",
+    "color": "#004ac6"
+  },
+  "updates": [
+    {
+      "id": "2026-12-13-release-notes",
+      "date": "2026-12-13",
+      "title": "新增更新紀錄",
+      "major": [
+        "按右上角的「更新紀錄」，可以查看網站每次改了什麼"
+      ]
+    }
+  ]
+}
