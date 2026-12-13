@@ -1,0 +1,16 @@
+name: release-notice validate
+description: Check updates.json (format, lengths, unique ids, image files).
+# Runs on the job's existing Node (>= 20) on purpose: no setup-node here, so the
+# project's own build steps after this one keep the Node version they chose.
+inputs:
+  updates-path:
+    description: Path to updates.json, relative to the repository root.
+    default: public/updates.json
+runs:
+  using: composite
+  steps:
+    - name: Validate updates.json
+      shell: bash
+      env:
+        RN_UPDATES_PATH: ${{ inputs.updates-path }}
+      run: node "$GITHUB_ACTION_PATH/validate.mjs"

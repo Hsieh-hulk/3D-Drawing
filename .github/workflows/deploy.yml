@@ -19,6 +19,8 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
+      # Before the build, so a broken updates.json never deploys.
+      - uses: ./.github/actions/release-notice/validate
       - uses: actions/setup-node@v4
         with:
           node-version: 22
@@ -38,3 +40,17 @@ jobs:
     steps:
       - id: deployment
         uses: actions/deploy-pages@v4
+
+  notify:
+    needs: deploy # only after a successful deploy; a failure here does not undo the deploy
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write # writes the release-notice-state branch
+    concurrency:
+      group: release-notice-notify
+      cancel-in-progress: false
+    steps:
+      - uses: actions/checkout@v4
+      - uses: ./.github/actions/release-notice/notify
+        with:
+          webhook-url: ${{ secrets.DISCORD_WEBHOOK_URL }}

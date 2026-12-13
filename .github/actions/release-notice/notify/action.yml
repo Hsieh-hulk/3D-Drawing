@@ -1,0 +1,31 @@
+name: release-notice notify
+description: Post new releases from updates.json to the project's Discord channel (once per id).
+inputs:
+  updates-path:
+    description: Path to updates.json, relative to the repository root.
+    default: public/updates.json
+  webhook-url:
+    description: Discord webhook URL; pass secrets.DISCORD_WEBHOOK_URL. Empty = warn and skip.
+    default: ""
+  state-branch:
+    description: Branch that records which release ids were already posted.
+    default: release-notice-state
+  dry-run:
+    description: "true = print the cards that would be posted; send nothing, write no state."
+    default: "false"
+runs:
+  using: composite
+  steps:
+    - uses: actions/setup-node@v7
+      with:
+        node-version: 22
+        # notify installs nothing; don't let a project's packageManager field turn on caching.
+        package-manager-cache: false
+    - name: Post new releases to Discord
+      shell: bash
+      env:
+        RN_UPDATES_PATH: ${{ inputs.updates-path }}
+        RN_STATE_BRANCH: ${{ inputs.state-branch }}
+        RN_DRY_RUN: ${{ inputs.dry-run }}
+        DISCORD_WEBHOOK_URL: ${{ inputs.webhook-url }}
+      run: node "$GITHUB_ACTION_PATH/notify.mjs"
