@@ -79,10 +79,12 @@ export function ViewTools() {
     const els = [
       ...vp.querySelectorAll('.viewport-tools > *, .viewport-hint, .viewport-toast, .measure-tool'),
       ...(rootRef.current?.querySelectorAll('button') ?? []),
+      ...document.querySelectorAll('.toolbar-actions > .btn, .toolbar-snap > .segmented, .toolbar-brand .segmented'),
     ];
     for (const el of els) {
       const r = el.getBoundingClientRect();
       if (r.width === 0 || r.height === 0) continue;
+      if (r.bottom <= box.top || r.top >= box.bottom || r.right <= box.left || r.left >= box.right) continue;
       const depth: Insets = { top: r.bottom - box.top, bottom: box.bottom - r.top, left: r.right - box.left, right: box.right - r.left };
       const edge = (Object.keys(depth) as (keyof Insets)[]).reduce((a, k) => (depth[k] < depth[a] ? k : a));
       insets[edge] = Math.max(insets[edge], depth[edge] + 8);

@@ -194,9 +194,10 @@ textarea {
   white-space: nowrap;
 }
 
-.toolbar-groups {
+.toolbar-left {
   flex: 1 1 auto;
   display: flex;
+  align-items: center;
   gap: 10px;
   flex-wrap: nowrap;
   min-width: 0;
@@ -209,8 +210,27 @@ textarea {
   mask-image: linear-gradient(to right, #000 calc(100% - 28px), transparent);
 }
 
-.toolbar-groups::-webkit-scrollbar {
+.toolbar-left::-webkit-scrollbar {
   display: none;
+}
+
+.toolbar-brand {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  flex-shrink: 0;
+}
+
+.toolbar-snap {
+  flex-shrink: 0;
+}
+
+.toolbar-actions {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  flex-shrink: 0;
+  margin-left: auto;
 }
 
 /* Track; the pressed button is a white thumb sitting in it. */
@@ -1669,7 +1689,6 @@ textarea {
   justify-content: center;
   gap: 8px;
   flex-shrink: 0;
-  margin-left: auto;
   padding: 0 20px;
 }
 
@@ -1683,6 +1702,7 @@ textarea {
   color: var(--text);
   box-shadow: 0 20px 60px rgba(11, 28, 48, 0.25);
   overflow-y: auto;
+  pointer-events: auto;
 }
 
 /* Header and Download/Share stay visible; the options in between scroll (laptops, projectors, phones). */
@@ -1728,6 +1748,7 @@ textarea {
   color: var(--text);
   box-shadow: 0 20px 60px rgba(11, 28, 48, 0.25);
   overflow-y: auto;
+  pointer-events: auto;
 }
 
 /* Header stays fixed; the form body scrolls inside so the submit button stays clear of the bottom edge. */
@@ -2237,7 +2258,7 @@ summary:focus-visible,
 
 /* Very narrow phones: the place-mode snap group wraps under undo/redo instead of running under 匯出. */
 @media (max-width: 480px) {
-  .toolbar-groups {
+  .toolbar-left {
     flex-wrap: wrap;
     row-gap: 6px;
     overflow: visible;
@@ -2320,6 +2341,161 @@ summary:focus-visible,
   }
 }
 
+/*
+ * Desktop & landscape iPad side-by-side layout:
+ * Only the title + undo/redo block above the panel keeps its header surface; the stage fills the entire
+ * right column from top to bottom, with Export and Feedback floating transparently at top-right.
+ */
+@media (min-width: 1024px), (min-width: 768px) and (orientation: landscape) {
+  .app-main {
+    display: grid;
+    grid-template-columns: var(--panel-w) minmax(0, 1fr);
+    grid-template-rows: auto minmax(0, 1fr);
+  }
+
+  .app-main:has(.workspace.is-panel-closed) {
+    grid-template-columns: 0 minmax(0, 1fr);
+  }
+
+  .workspace {
+    display: contents;
+  }
+
+  .panel {
+    order: 0;
+    grid-column: 1;
+    grid-row: 2;
+    width: auto;
+  }
+
+  .stage-col {
+    grid-column: 2;
+    grid-row: 1 / -1;
+    min-height: 0;
+    z-index: 1;
+  }
+
+  .toolbar {
+    grid-column: 1 / -1;
+    grid-row: 1;
+    z-index: 6;
+    align-items: stretch;
+    gap: 0;
+    padding: 0;
+    background: transparent;
+    border-bottom: 0;
+    pointer-events: none;
+  }
+
+  .toolbar-left {
+    display: contents;
+  }
+
+  .toolbar-brand {
+    width: var(--panel-w);
+    padding: max(10px, env(safe-area-inset-top)) 16px 10px 16px;
+    background: var(--surface);
+    border-right: 1px solid var(--border);
+    border-bottom: 1px solid var(--border);
+    pointer-events: auto;
+  }
+
+  .toolbar-snap {
+    display: flex;
+    align-items: center;
+    padding: max(10px, env(safe-area-inset-top)) 12px 10px 90px;
+    pointer-events: none;
+  }
+
+  .toolbar-snap > .segmented {
+    pointer-events: auto;
+    background: var(--glass);
+    -webkit-backdrop-filter: blur(14px);
+    backdrop-filter: blur(14px);
+    box-shadow: var(--shadow-float);
+  }
+
+  .toolbar-actions {
+    padding: max(10px, env(safe-area-inset-top)) max(16px, env(safe-area-inset-right)) 10px 0;
+    border-bottom: 1px solid transparent;
+    pointer-events: none;
+  }
+
+  .toolbar-actions > * {
+    pointer-events: auto;
+  }
+
+  .toolbar-export {
+    background: rgba(0, 74, 198, 0.86);
+    -webkit-backdrop-filter: blur(8px);
+    backdrop-filter: blur(8px);
+  }
+
+  .toolbar-export:hover {
+    background: rgba(0, 62, 168, 0.94);
+  }
+
+  .toolbar-feedback {
+    background: transparent;
+  }
+
+  .app-main:has(.workspace.is-panel-closed) .toolbar-brand {
+    order: 1;
+    width: auto;
+    margin-left: auto;
+    margin-right: 12px;
+    padding: max(10px, env(safe-area-inset-top)) 0 10px 0;
+    background: transparent;
+    border-right: 0;
+    border-bottom-color: transparent;
+    pointer-events: none;
+  }
+
+  .app-main:has(.workspace.is-panel-closed) .toolbar-title {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    overflow: hidden;
+    clip: rect(0 0 0 0);
+    white-space: nowrap;
+  }
+
+  .app-main:has(.workspace.is-panel-closed) .toolbar-brand .segmented {
+    pointer-events: auto;
+    background: var(--glass);
+    -webkit-backdrop-filter: blur(14px);
+    backdrop-filter: blur(14px);
+    box-shadow: var(--shadow-float);
+  }
+
+  .app-main:has(.workspace.is-panel-closed) .toolbar-actions {
+    order: 2;
+    margin-left: 0;
+  }
+}
+
+@media (max-height: 827px) and (min-width: 1024px), (max-height: 827px) and (min-width: 768px) and (orientation: landscape) {
+  .app-main:has(.workspace:not(.is-panel-closed)):has(.kbd-panel) .toolbar-snap {
+    position: absolute;
+    top: 92px;
+    left: calc(var(--panel-w) + 16px);
+    padding: 0;
+  }
+}
+
+@media (max-height: 600px) and (min-width: 1024px), (max-height: 600px) and (min-width: 768px) and (orientation: landscape) {
+  .toolbar-snap {
+    position: absolute;
+    top: 92px;
+    left: calc(var(--panel-w) + 16px);
+    padding: 0;
+  }
+
+  .app-main:has(.workspace.is-panel-closed) .toolbar-snap {
+    left: 16px;
+  }
+}
+
 /* Windows high contrast: keep button edges and the active state visible once system colours replace ours. */
 @media (forced-colors: active) {
   .btn,
@@ -2364,6 +2540,25 @@ summary:focus-visible,
   .viewport-hint,
   .viewport-toast {
     border: 1px solid ButtonBorder;
+  }
+
+  @media (min-width: 1024px), (min-width: 768px) and (orientation: landscape) {
+    .toolbar {
+      border: 0;
+    }
+
+    .toolbar-brand {
+      border: 1px solid ButtonBorder;
+    }
+
+    .app-main:has(.workspace.is-panel-closed) .toolbar-brand {
+      border: 0;
+    }
+
+    .app-main:has(.workspace.is-panel-closed) .toolbar-brand .segmented,
+    .toolbar-snap > .segmented {
+      border: 1px solid ButtonBorder;
+    }
   }
 
   .feedback-dialog,

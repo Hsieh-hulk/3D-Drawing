@@ -38,52 +38,58 @@ export function Toolbar() {
 
   return (
     <header className="toolbar">
-      <h1 className="toolbar-title">空間向量繪圖</h1>
-      <div className="toolbar-groups" role="toolbar" aria-label="繪圖工具">
-        <div className="segmented" role="group" aria-label="復原與重做">
-          <button type="button" className="btn btn-icon" onClick={undo} disabled={!canUndo} aria-label="復原" title={`復原（${MOD}Z）`}>
-            <UndoIcon />
-          </button>
-          <button type="button" className="btn btn-icon" onClick={redo} disabled={!canRedo} aria-label="重做" title={`重做（${MOD}Shift+Z）`}>
-            <RedoIcon />
-          </button>
+      <div className="toolbar-left">
+        <div className="toolbar-brand">
+          <h1 className="toolbar-title">空間向量繪圖</h1>
+          <div className="segmented" role="group" aria-label="復原與重做">
+            <button type="button" className="btn btn-icon" onClick={undo} disabled={!canUndo} aria-label="復原" title={`復原（${MOD}Z）`}>
+              <UndoIcon />
+            </button>
+            <button type="button" className="btn btn-icon" onClick={redo} disabled={!canRedo} aria-label="重做" title={`重做（${MOD}Shift+Z）`}>
+              <RedoIcon />
+            </button>
+          </div>
         </div>
         {placeMode && (
-          <div className="segmented segmented--labelled" role="group" aria-label="拖曳吸附">
-            <span className="segmented-label" aria-hidden="true">
-              吸附
-            </span>
-            {SNAPS.map((s) => (
-              <button
-                key={s.value}
-                type="button"
-                className="btn"
-                aria-pressed={view.snap === s.value}
-                aria-label={s.value === 0 ? '不吸附' : `吸附到 ${s.label}`}
-                onClick={() => setSnap(s.value)}
-              >
-                {s.label}
-              </button>
-            ))}
+          <div className="toolbar-snap">
+            <div className="segmented segmented--labelled" role="group" aria-label="拖曳吸附">
+              <span className="segmented-label" aria-hidden="true">
+                吸附
+              </span>
+              {SNAPS.map((s) => (
+                <button
+                  key={s.value}
+                  type="button"
+                  className="btn"
+                  aria-pressed={view.snap === s.value}
+                  aria-label={s.value === 0 ? '不吸附' : `吸附到 ${s.label}`}
+                  onClick={() => setSnap(s.value)}
+                >
+                  {s.label}
+                </button>
+              ))}
+            </div>
           </div>
         )}
       </div>
-      <button ref={exportBtnRef} type="button" className="btn btn-primary toolbar-export" onClick={() => setExportOpen(true)}>
-        <ExportIcon />
-        匯出
-      </button>
-      <ExportDialog open={exportOpen} onClose={closeExport} />
-      <button
-        ref={feedbackBtnRef}
-        type="button"
-        className="btn btn-icon toolbar-feedback"
-        onClick={() => setFeedbackOpen(true)}
-        aria-label="意見回饋"
-        title="意見回饋"
-      >
-        <FeedbackIcon />
-      </button>
-      <FeedbackDialog open={feedbackOpen} onClose={closeFeedback} />
+      <div className="toolbar-actions">
+        <button ref={exportBtnRef} type="button" className="btn btn-primary toolbar-export" onClick={() => setExportOpen(true)}>
+          <ExportIcon />
+          匯出
+        </button>
+        <ExportDialog open={exportOpen} onClose={closeExport} />
+        <button
+          ref={feedbackBtnRef}
+          type="button"
+          className="btn btn-icon toolbar-feedback"
+          onClick={() => setFeedbackOpen(true)}
+          aria-label="意見回饋"
+          title="意見回饋"
+        >
+          <FeedbackIcon />
+        </button>
+        <FeedbackDialog open={feedbackOpen} onClose={closeFeedback} />
+      </div>
     </header>
   );
 }
