@@ -2,7 +2,9 @@ node_modules
 dist
 *.local
 .vite
-.claude
+# Personal overrides only; the rest of .claude (settings, hooks, skills) is committed.
+.claude/settings.local.json
+.claude/launch.json
 tsconfig.tsbuildinfo
 
 graphify-out
